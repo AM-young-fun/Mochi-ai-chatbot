@@ -2,13 +2,13 @@
 title: "Discord AI Chatbot You Host on Your Own Server"
 description: "A Discord AI chatbot can live in your server without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup actually involves."
 published: "2026-11-19"
-updated: "2026-11-23"
+updated: "2026-11-30"
 keywords: ["discord ai chatbot","discord ai bot","ai chatbot for discord","self-hosted ai chatbot","discord chatgpt bot"]
 ---
 
 A Discord AI chatbot is a bot that talks in your Discord server. It can answer questions, remember the people in the room, or stay in character as a group regular. Many options are hosted services you invite and pay a monthly plan for. You can also host one yourself.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You connect Discord from a web dashboard, and the same bot can also join Telegram, Slack, QQ, LINE or a [website chatbot widget](/blog/chatbot-widget). Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You connect Discord from a web dashboard, and the same bot can also join [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or a [website chatbot widget](/blog/chatbot-widget). Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains what those bills are and how to cap them.
 
 ## What a Discord AI chatbot can be
 
@@ -28,7 +28,7 @@ You need three things:
 
 The dashboard verifies the token with Discord before saving it, then starts the bot. You can pause and resume the channel with a toggle. If you also want an avatar on the Discord bot, upload it in Discord's developer portal under Bot. When you change the bot's public description in Mochi, that description is pushed to the Discord application description.
 
-You can connect Discord while trying Mochi on your own computer. In that case the bot is only in the server while the computer is on. LINE and the website widget need a public HTTPS address. The [deploy page]({{deploy}}) explains what a host needs if you want the bot online all day.
+You can connect Discord while trying Mochi on your own computer. In that case the bot is only in the server while the computer is on. LINE and the website widget need a public HTTPS address. The [deploy page]({{deploy}}) explains what a host needs if you want the bot online all day, and the [LINE AI chatbot](/blog/line-ai-chatbot) post covers that webhook.
 
 ## How to set up a Discord AI chatbot
 
@@ -43,7 +43,7 @@ That is the documented path. If a click in Discord's developer portal changes, t
 
 ## Memory, knowledge and models
 
-Mochi remembers people and conversations, per person and per room. In a group, that keeps two members from being blended into one profile. You can open the **Memory** tab, see what was written down, forget one person or one room, and download or import a backup. Channel tokens and the Flatkey key are not included in a bot backup.
+Mochi remembers people and conversations, per person and per room. In a group, that keeps two members from being blended into one profile. You can open the **Memory** tab, see what was written down, forget one person or one room, and download or import a backup. Channel tokens and the Flatkey key are not included in a bot backup. The [AI chatbot with memory](/blog/ai-chatbot-with-memory) post covers how that store works and what you can inspect.
 
 Knowledge files are optional. Drop in text, a document or a public web page and the bot can look things up when they are relevant. Retrieval happens on your server. If you need the bot to stay inside those documents, turn on **Only answer from the knowledge base**.
 
@@ -51,7 +51,7 @@ The bot can also read images people send and search the web when a question need
 
 ## What you actually pay for
 
-Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Check current model prices on Flatkey before you choose a model. Your costs depend on the model and the tokens used.
+Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Check current model prices on Flatkey before you choose a model. Your costs depend on the model and the tokens used. For a fuller breakdown of AI chatbot pricing, including what optional abilities add and how a daily token budget works, see the [AI chatbot pricing](/blog/ai-chatbot-pricing) post.
 
 If you run Mochi on your own computer, there is no hosting bill, but the Discord bot is only online while the computer is on. A server, including [Railway]({{railway}}), is billed by the host.
 
@@ -61,7 +61,7 @@ This is not an offline, on-device model. Memory and settings stay on your server
 
 Hosted Discord AI bots are often easier to start: you sign up, invite a shared app, and you are in the server. Mochi asks you to host a process and to create a Discord bot token. That is a real cost in time.
 
-What you get in return is control. You can run more than one bot on the same Mochi install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in Telegram, Slack, QQ, LINE or a website widget, instead of being a Discord-only guest. The code is MIT-licensed on [GitHub]({{github}}).
+What you get in return is control. You can run more than one bot on the same Mochi install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or a [website chatbot widget](/blog/chatbot-widget), instead of being a Discord-only guest. The code is MIT-licensed on [GitHub]({{github}}).
 
 Some people search for a Discord ChatGPT bot. Mochi can talk in Discord with official models from Flatkey. It cannot use an OpenAI key you already have. If you only want to paste a ChatGPT key into a small script, this is a different kind of project.
 
@@ -79,11 +79,8 @@ Not if Mochi is only running on that computer. Put it on a server if the Discord
 **Does a Discord AI chatbot work in DMs and in a server?**
 Yes. Mochi can join Discord in DMs or in a server.
 
-**Can the same bot also talk in Telegram?**
-Yes. Connect another channel in **Channels**. The [Telegram AI chatbot](/blog/telegram-ai-chatbot) post covers the BotFather token and the Group Privacy steps.
-
-**Can the same bot appear on my website?**
-Yes. Copy the website snippet in **Channels**. The [chatbot widget](/blog/chatbot-widget) post covers Allowed sites, visitor memory and the character.
+**Can the same bot also talk in Telegram, Slack, QQ, LINE or on a website?**
+Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts. LINE is the only Mochi channel that needs a public HTTPS webhook.
 
 **Is the conversation private?**
 Memory stays on your server. Replies still go through Flatkey, so the model provider sees the messages it answers.
