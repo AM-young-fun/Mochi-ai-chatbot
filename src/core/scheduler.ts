@@ -4,13 +4,14 @@
  * Every channel shares this: a task remembers the room it belongs to (platform + room id), and when it is due
  * the channel manager sends it through that platform's adapter, the same way any other proactive message goes.
  * Tasks are created from the dashboard, or by chatting with the bot by people the owner allowed
- * (bot.schedule.allowed). Times are read in the bot's time zone (bot.schedule.timezone).
+ * (bot.schedule.allowed). Times are read in the chat's own time zone when it has one
+ * (bot.schedule.chatTimezones), else in the bot's default (bot.schedule.timezone).
  *
  * Stored as one JSON document ("schedules"), next to the bot list, so it moves with backups and database copies.
  */
 import crypto from "node:crypto";
 import { CronExpressionParser } from "cron-parser";
-import type { BotRegistry, BotSettings } from "./bots.ts";
+import { chatTimezone, validTimeZone, type BotRegistry, type BotSettings } from "./bots.ts";
 import type { IncomingMessage } from "./types.ts";
 import type { Platform } from "./types.ts";
 import type { DocStore } from "../db/docs.ts";
@@ -211,27 +212,27 @@ export class Scheduler {
     if (t.cron) {
       if (t.cron.split(/\s+/).length !== 5) throw new Error("Use a 5-field cron time, like 0 10 * * * for every day at 10:00.");
       try {
-        CronExpressionParser.parse(t.cron, { tz: bot.schedule.timezone });
+        CronExpressionParser.parse(t.cron, { tz: tzOf(bot, t) });
       } catch {
         throw new Error(`"${t.cron}" isn't a valid cron time.`);
       }
-      if (this.everyMinuteOrSo(bot, t.cron)) throw new Error("Repeating messages can be at most one every 10 minutes.");
+      if (this.everyMinuteOrSo(tzOf(bot, t), t.cron)) throw new Error("Repeating messages can be at most one every 10 minutes.");
     }
     if (t.at && !Number.isFinite(t.at)) throw new Error("That time isn't valid.");
   }
 
   /** Two consecutive runs less than 10 minutes apart. */
-  private everyMinuteOrSo(bot: BotSettings, cron: string): boolean {
-    const it = CronExpressionParser.parse(cron, { tz: bot.schedule.timezone, currentDate: new Date(this.now()) });
+  private everyMinuteOrSo(tz: string, cron: string): boolean {
+    const it = CronExpressionParser.parse(cron, { tz, currentDate: new Date(this.now()) });
     const a = it.next().getTime();
     const b = it.next().getTime();
     return b - a < 10 * 60_000;
   }
 
   /** The next time a task runs after `from`, or null when it won't run again. */
-  nextAfter(bot: BotSettings, t: Pick<ScheduledTask, "cron" | "at">, from: number): number | null {
+  nextAfter(bot: BotSettings, t: Pick<ScheduledTask, "cron" | "at" | "platform" | "roomId">, from: number): number | null {
     if (t.cron) {
-      return CronExpressionParser.parse(t.cron, { tz: bot.schedule.timezone, currentDate: new Date(from) }).next().getTime();
+      return CronExpressionParser.parse(t.cron, { tz: tzOf(bot, t), currentDate: new Date(from) }).next().getTime();
     }
     return t.at && t.at > from ? t.at : null;
   }
@@ -295,7 +296,7 @@ export class Scheduler {
   private async compose(bot: BotSettings, t: ScheduledTask): Promise<string> {
     if (!this.d.flatkey.hasKey()) return t.text;
     const where = t.isDirect ? `a private chat on ${t.platform}` : `the group chat "${t.roomName || t.roomId}" on ${t.platform}`;
-    const local = formatLocal(this.now(), bot.schedule.timezone);
+    const local = formatLocal(this.now(), tzOf(bot, t));
     try {
       const res = await this.d.flatkey.chat({
         model: bot.models.chat,
@@ -304,7 +305,7 @@ export class Scheduler {
           {
             role: "system",
             content:
-              `${buildPersonaPrompt(bot.persona)}\n\n## Right now\nIt is ${local} (${bot.schedule.timezone}). ` +
+              `${buildPersonaPrompt(bot.persona)}\n\n## Right now\nIt is ${local} (${tzOf(bot, t)}). ` +
               `You are sending a scheduled message, on your own, in ${where}. Nobody just wrote to you.\n\n` +
               `## Write the message\nWhat it should do: ${t.text}\n` +
               (t.forName ? `It is for ${t.forName}; address them by name.\n` : "") +
@@ -333,7 +334,7 @@ export class Scheduler {
 
   /** Tool: create a scheduled message in the chat the request came from. Returns JSON for the model. */
   async toolCreate(bot: BotSettings, msg: IncomingMessage, args: { once?: string; cron?: string; message?: string; for?: string }): Promise<string> {
-    const tz = bot.schedule.timezone;
+    const tz = chatTimezone(bot, msg.platform, msg.roomId);
     const cron = typeof args.cron === "string" && args.cron.trim() ? args.cron.trim() : undefined;
     const at = !cron && typeof args.once === "string" ? parseLocal(args.once, tz) : undefined;
     if (!cron && !at) return JSON.stringify({ ok: false, error: 'Give either "once" as YYYY-MM-DDTHH:MM or "cron" (5 fields).' });
@@ -366,9 +367,24 @@ export class Scheduler {
 
   /** Tool: the scheduled messages in this chat. */
   toolList(bot: BotSettings, msg: IncomingMessage): string {
-    const tz = bot.schedule.timezone;
+    const tz = chatTimezone(bot, msg.platform, msg.roomId);
     const here = this.list(bot.id).filter((t) => t.platform === msg.platform && t.roomId === msg.roomId && t.enabled);
     return JSON.stringify({ scheduled: here.map((t) => ({ id: t.id, when: describeWhen(t, tz), message: t.text })) });
+  }
+
+  /** Tool: set (or reset) this chat's time zone. Repeating messages here move to the new local times. */
+  async toolSetTimezone(bot: BotSettings, msg: IncomingMessage, args: { timezone?: string }): Promise<string> {
+    const key = `${msg.platform}:${msg.roomId}`;
+    const want = String(args.timezone ?? "").trim();
+    const reset = !want || /^(default|reset|none)$/i.test(want);
+    if (!reset && !validTimeZone(want)) {
+      return JSON.stringify({ ok: false, error: `"${want}" isn't a time zone name. Use an IANA name such as Asia/Shanghai, America/Sao_Paulo or Europe/London.` });
+    }
+    const updated = this.d.bots.update(bot.id, { schedule: { chatTimezones: { [key]: reset ? "" : want } } });
+    await this.reschedule(bot.id);
+    const tz = chatTimezone(updated, msg.platform, msg.roomId);
+    console.log(`[schedule:${bot.id}] ${msg.userName} set ${key} to ${reset ? "the default" : tz}`);
+    return JSON.stringify({ ok: true, timezone: tz, usesDefault: reset, localTimeNow: formatLocal(this.now(), tz, true) });
   }
 
   /** Tool: cancel scheduled messages in this chat by id. */
@@ -410,6 +426,20 @@ export const SCHEDULE_TOOLS = [
       name: "list_scheduled_messages",
       description: "List the scheduled messages in this chat (ids, times, what they say).",
       parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "set_chat_timezone",
+      description:
+        "Set the time zone THIS chat uses for scheduled messages and times (people here may live far from the bot's default zone). " +
+        'Use an IANA name like "Asia/Shanghai", "America/Sao_Paulo" or "Europe/London"; "default" goes back to the bot\'s default. Repeating messages here move to the new local times.',
+      parameters: {
+        type: "object",
+        properties: { timezone: { type: "string", description: 'IANA time zone name, or "default"' } },
+        required: ["timezone"],
+      },
     },
   },
   {
@@ -475,4 +505,9 @@ export function describeWhen(t: Pick<ScheduledTask, "cron" | "at">, tz: string):
     if (/^[0-6](,[0-6])*$/.test(f[4])) return `every ${f[4].split(",").map((d) => DOW[+d]).join(", ")} at ${at} (${tz})`;
   }
   return `cron "${t.cron}" (${tz})`;
+}
+
+/** The time zone a scheduled message runs in: its chat's own, else the bot's default. */
+export function tzOf(bot: BotSettings, t: Pick<ScheduledTask, "platform" | "roomId">): string {
+  return chatTimezone(bot, t.platform, t.roomId);
 }

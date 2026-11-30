@@ -1,4 +1,4 @@
-import { describeWhen, parseLocal, type Scheduler, type ScheduledTask } from "../core/scheduler.ts";
+import { describeWhen, parseLocal, tzOf, type Scheduler, type ScheduledTask } from "../core/scheduler.ts";
 import { speakableText } from "../core/voice.ts";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { AdminAuth, AuthError, isLocalRequest } from "../core/admin-auth.ts";
@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import type { Brain } from "../core/brain.ts";
 import type { BotRegistry, BotSettings } from "../core/bots.ts";
-import { deepMerge, sanitize, widgetCharacter } from "../core/bots.ts";
+import { chatTimezone, deepMerge, sanitize, widgetCharacter } from "../core/bots.ts";
 import { PRESETS, buildPersonaPrompt, type PresetId } from "../core/persona.ts";
 import { maskKey, type ChannelPlatform, type SecretsStore } from "../core/secrets.ts";
 import type { Platform } from "../core/types.ts";
@@ -503,10 +503,10 @@ export function createServer(d: ServerDeps) {
       const bot = botOr404(req, res);
       if (!bot) return;
       const before = bot.persona.description;
-      const tzBefore = bot.schedule.timezone;
+      const tzBefore = JSON.stringify([bot.schedule.timezone, bot.schedule.chatTimezones]);
       const updated = d.bots.update(bot.id, req.body ?? {});
       if (updated.persona.description !== before) void d.channels.syncProfile(updated).catch(() => {});
-      if (updated.schedule.timezone !== tzBefore) await d.scheduler?.reschedule(bot.id);
+      if (JSON.stringify([updated.schedule.timezone, updated.schedule.chatTimezones]) !== tzBefore) await d.scheduler?.reschedule(bot.id);
       res.json({ bot: updated, personaPrompt: buildPersonaPrompt(updated.persona) });
     }),
   );
@@ -688,7 +688,7 @@ const doc = await d.knowledge.addDocument(bot.id, page.title, "url", page.url, p
     }),
   );
   // ── scheduled messages ──
-  const scheduleView = (bot: BotSettings, t: ScheduledTask) => ({ ...t, when: describeWhen(t, bot.schedule.timezone) });
+  const scheduleView = (bot: BotSettings, t: ScheduledTask) => ({ ...t, timezone: tzOf(bot, t), when: describeWhen(t, tzOf(bot, t)) });
   admin.get("/bots/:id/schedules", (req, res) => {
     const bot = botOr404(req, res);
     if (!bot || !d.scheduler) return bot && res.json({ schedules: [] });
@@ -736,7 +736,7 @@ const doc = await d.knowledge.addDocument(bot.id, page.title, "url", page.url, p
     const bot = botOr404(req, res);
     if (!bot || !d.scheduler) return;
     const b = req.body ?? {};
-    const at = b.atLocal ? parseLocal(String(b.atLocal), bot.schedule.timezone) : b.at;
+    const at = b.atLocal ? parseLocal(String(b.atLocal), chatTimezone(bot, String(b.platform ?? ""), String(b.roomId ?? ""))) : b.at;
     try {
       const t = await d.scheduler.add(bot.id, { ...b, at, createdBy: "dashboard" });
       res.json({ schedule: scheduleView(bot, t) });
@@ -748,7 +748,9 @@ const doc = await d.knowledge.addDocument(bot.id, page.title, "url", page.url, p
     const bot = botOr404(req, res);
     if (!bot || !d.scheduler) return;
     const b = req.body ?? {};
-    const patch = { ...b, ...(b.atLocal ? { at: parseLocal(String(b.atLocal), bot.schedule.timezone) } : {}) };
+    const cur = d.scheduler.get(bot.id, String(req.params.sid));
+    const tz = cur ? tzOf(bot, cur) : bot.schedule.timezone;
+    const patch = { ...b, ...(b.atLocal ? { at: parseLocal(String(b.atLocal), tz) } : {}) };
     try {
       res.json({ schedule: scheduleView(bot, await d.scheduler.update(bot.id, String(req.params.sid), patch)) });
     } catch (e) {

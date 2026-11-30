@@ -126,3 +126,29 @@ test("website: visitors can't be allowed, get no schedule tools, and aren't sche
   assert.ok(!(call.body.tools ?? []).some((t: any) => t.function.name === "schedule_message"));
   assert.doesNotMatch(String(call.body.messages[0].content), /## Scheduled messages|## Reminders/);
 });
+
+test("each chat can have its own time zone; schedules there follow it, and chat can change it", async () => {
+  S.bots.update("mochi", { schedule: { timezone: "Asia/Shanghai", chatTimezones: { "telegram:-500": "America/Sao_Paulo" } } });
+  const br = await sched.add("mochi", { platform: "telegram", roomId: "-500", cron: "0 9 * * *", text: "bom dia" });
+  const cn = await sched.add("mochi", { platform: "telegram", roomId: "-501", cron: "0 9 * * *", text: "早上好" });
+  assert.equal(new Date(br.nextRun!).getUTCHours(), 12, "09:00 in São Paulo is 12:00 UTC");
+  assert.equal(new Date(cn.nextRun!).getUTCHours(), 1, "the other chat keeps the default (09:00 Shanghai = 01:00 UTC)");
+
+  // By chat: an allowed person moves their group to London time.
+  const owner = msg({ platform: "telegram", roomId: "-501", roomName: "Friends", userId: "u-owner", userName: "Boyuan", text: "Mochi, we are in Europe/London time", isDirect: false, mentionsBot: true });
+  const r = await S.brain.handle(owner);
+  const out = JSON.parse(r!.text.replace(/^Done! /, ""));
+  assert.equal(out.ok, true);
+  assert.equal(out.timezone, "Europe/London");
+  assert.equal(S.bots.get("mochi")!.schedule.chatTimezones["telegram:-501"], "Europe/London");
+  assert.equal(new Date(sched.get("mochi", cn.id)!.nextRun!).getUTCHours(), 9, "moved to 09:00 London");
+
+  // A wrong name is refused with a hint; "default" goes back to the bot's zone.
+  const bad = JSON.parse(await sched.toolSetTimezone(S.bots.get("mochi")!, owner, { timezone: "Mars/Olympus" }));
+  assert.equal(bad.ok, false);
+  const back = JSON.parse(await sched.toolSetTimezone(S.bots.get("mochi")!, owner, { timezone: "default" }));
+  assert.equal(back.timezone, "Asia/Shanghai");
+  assert.equal(S.bots.get("mochi")!.schedule.chatTimezones["telegram:-501"], undefined);
+  for (const t of [br, cn]) await sched.remove("mochi", t.id);
+  S.bots.update("mochi", { schedule: { chatTimezones: { "telegram:-500": "" } } });
+});

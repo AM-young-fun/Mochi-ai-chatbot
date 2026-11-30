@@ -369,3 +369,7 @@ label.check input { width: auto; margin: 0; }
 .chm-foot { padding: 14px 20px 18px; margin: 0; justify-content: flex-end; }
 .chm .howto { margin-top: 0; }
 .chm .callout { margin-bottom: 14px; }
+
+.mem-list .chat-tz { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: center; gap: 12px; padding: 6px 0; text-align: left; }
+.mem-list .chat-tz span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-list .chat-tz select { width: 100%; margin: 0; }

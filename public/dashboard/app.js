@@ -1166,9 +1166,17 @@ async function tabSchedule(b) {
     </div>
     <div class="card">
       <h3>⚙️ ${t("Settings")}</h3>
-      <label>${t("Time zone")}<small>${t("Used for every time on this page and when people ask in chat (“remind me at 10am”).")}</small>
+      <label>${t("Default time zone")}<small>${t("For chats without a time zone of their own (set below).")}</small>
         <select id="sc-tz">${tzs.map((z) => `<option ${z === b.schedule.timezone ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
       ${browserTz && browserTz !== b.schedule.timezone ? `<p class="muted small">${t("Your browser is in {tz}.", { tz: esc(browserTz) })} <a href="#" id="sc-mytz">${t("Use it")}</a></p>` : ""}
+      <h4>🌏 ${t("Time zone of each chat")}</h4>
+      <p class="muted small">${t("Groups can be anywhere in the world. Scheduled messages and “remind me at 10am” use the chat's own time zone. People allowed to schedule can also change it by chatting (“our group is in São Paulo time”).")}</p>
+      ${chats.length ? `<div class="mem-list">${chats.map((c) => {
+        const key = `${c.platform}:${c.roomId}`;
+        const own = (b.schedule.chatTimezones || {})[key] || "";
+        return `<div class="chat-tz"><span>${PLATFORM[c.platform]?.icon ?? ""} ${esc(chatLabel(c))}</span>
+          <select data-chat-tz="${esc(key)}" aria-label="${esc(chatLabel(c))}"><option value="">${t("Default ({tz})", { tz: esc(b.schedule.timezone) })}</option>${tzs.map((z) => `<option ${z === own ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></div>`;
+      }).join("")}</div>` : `<p class="muted">${t("No chats yet.")}</p>`}
       <h4>${t("Who can schedule by chatting")}</h4>
       <p class="muted small">${t("These people can say things like “{name}, remind me at 10am to drink water”, “every weekday at 9 say good morning”, “what reminders are there?” or “cancel the water reminder”. Everyone else gets a polite no.", { name: esc(b.persona.name) })}</p>
       <div class="mem-list">${people.length ? people.map((p) => {
@@ -1221,7 +1229,9 @@ async function tabSchedule(b) {
   }));
   $("#sc-mytz")?.addEventListener("click", (e) => { e.preventDefault(); $("#sc-tz").value = browserTz; });
   $("#sc-save").addEventListener("click", async () => {
-    await saveBot({ schedule: { timezone: $("#sc-tz").value, allowed: $$("[data-allow]").filter((c) => c.checked).map((c) => c.dataset.allow) } });
+    // "" clears a chat's own zone (back to the default); every listed chat is sent so clearing works.
+    const chatTimezones = Object.fromEntries($$("[data-chat-tz]").map((x) => [x.dataset.chatTz, x.value]));
+    await saveBot({ schedule: { timezone: $("#sc-tz").value, chatTimezones, allowed: $$("[data-allow]").filter((c) => c.checked).map((c) => c.dataset.allow) } });
     reload();
   });
 }

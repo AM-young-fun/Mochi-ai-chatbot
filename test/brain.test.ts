@@ -242,3 +242,19 @@ test("follow-up window: after a mention, the next few room messages get the foll
     brain.d.random = saved;
   }
 });
+
+test("not asked directly: the bot may decide to stay quiet; asked directly, it always answers; groups get a no-judging rule", async () => {
+  const lastSys = () => String(S.mock.calls.findLast((c) => c.path === "/v1/chat/completions" && !c.body.response_format)!.body.messages[0].content);
+  // Its name comes up in a conversation between others.
+  const named = await S.brain.handle(msg({ roomId: "quiet-room", text: "Mochi's owner and I argued all night (not for Mochi)", isDirect: false, mentionsBot: false }));
+  assert.equal(named, null, "chose to stay quiet");
+  assert.match(lastSys(), /## Before you speak[\s\S]*talking about you rather than to you/);
+  assert.match(lastSys(), /Never judge, criticise, mock or lecture/);
+  // @-mentioned: no option to skip.
+  const asked = await S.brain.handle(msg({ roomId: "quiet-room", text: "@Mochi what do you think? (not for mochi)", isDirect: false, mentionsBot: true }));
+  assert.ok(asked?.text && !/skip/i.test(asked.text));
+  assert.doesNotMatch(lastSys(), /## Before you speak/);
+  // Private chat: no group rule, no skipping.
+  await S.brain.handle(msg({ roomId: "dm-q", text: "hi", isDirect: true }));
+  assert.doesNotMatch(lastSys(), /Never judge|## Before you speak/);
+});

@@ -94,6 +94,11 @@ export interface BotSettings {
     timezone: string;
     /** People allowed to create, list and cancel schedules by chatting, as "platform:userId". */
     allowed: string[];
+    /**
+     * Time zones of individual chats ("platform:roomId" → IANA zone), for groups whose people live
+     * somewhere else. A chat not listed uses `timezone`. Set a chat to "" to go back to the default.
+     */
+    chatTimezones: Record<string, string>;
   };
   triggers: {
     replyInDirectMessages: boolean;
@@ -158,7 +163,7 @@ export const BASE_BOT: Omit<BotSettings, "id" | "createdAt"> = {
   search: { mode: "messages", maxSearchesPerReply: 2 },
   safeguard: { prompt: true, redactSecrets: true, floodPerMinute: 20 },
   voice: { mode: "off", model: "", voice: "alloy", speed: 1 },
-  schedule: { timezone: "UTC", allowed: [] },
+  schedule: { timezone: "UTC", allowed: [], chatTimezones: {} },
   triggers: { replyInDirectMessages: true, replyWhenMentioned: true, replyWhenNameSaid: true, randomReplyChance: 0, followUpMessages: 5, followUpChance: 0.5, mergeSeconds: 3 },
   limits: { maxReplyTokens: 600, historyMessages: 20, memoryUpdateEvery: 12, dailyTokenBudget: 0, maxImagesPerMessage: 2 },
   channels: {
@@ -418,6 +423,11 @@ b.knowledge.fallbackMessage = str(b.knowledge.fallbackMessage, 500) || d.knowled
   b.schedule.allowed = Array.isArray(b.schedule.allowed)
     ? [...new Set(b.schedule.allowed.map((x: unknown) => String(x).trim()).filter((x: string) => /^[a-z]+:.{1,200}$/.test(x) && !x.startsWith("web:")))].slice(0, 100)
     : [];
+  b.schedule.chatTimezones = Object.fromEntries(
+    Object.entries(isObj(b.schedule.chatTimezones) ? b.schedule.chatTimezones : {})
+      .filter(([k, v]) => /^[a-z]+:.{1,200}$/.test(k) && !k.startsWith("web:") && typeof v === "string" && v && validTimeZone(v))
+      .slice(0, 500),
+  ) as Record<string, string>;
   b.triggers.replyInDirectMessages = Boolean(b.triggers.replyInDirectMessages);
   b.triggers.replyWhenMentioned = Boolean(b.triggers.replyWhenMentioned);
   b.triggers.replyWhenNameSaid = Boolean(b.triggers.replyWhenNameSaid);
@@ -446,4 +456,9 @@ export function validTimeZone(tz: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The time zone a chat runs on: its own if set, else the bot's default. */
+export function chatTimezone(bot: BotSettings, platform: string, roomId: string): string {
+  return bot.schedule.chatTimezones?.[`${platform}:${roomId}`] || bot.schedule.timezone;
 }

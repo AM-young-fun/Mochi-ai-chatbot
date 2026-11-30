@@ -91,3 +91,16 @@ not to pretend it will remind them).
 Messages are sent through the channel's normal send, so platform limits apply: LINE push messages count
 against the monthly quota, and QQ meters messages a bot starts itself (they can be refused). The website
 widget can't receive them. A run more than an hour late (server was down) is skipped, not sent late.
+
+### Time zone per chat
+
+Each chat can have its own time zone (Schedule tab → "Time zone of each chat", or by chat with the
+`set_chat_timezone` tool for people allowed to schedule). Scheduled messages, "remind me at 10am" and the
+time the bot sees in its prompt all use the chat's zone; chats without one use the bot's default.
+
+## Speaking up in groups
+
+When the bot is called directly (an @-mention or a private chat) it always answers. When it is not (its name
+came up, a follow-up after a mention, or a random chime-in) it first decides whether it has anything worth
+adding, and stays quiet otherwise. In groups it is also told never to judge, mock or lecture people or take
+sides in other people's arguments.

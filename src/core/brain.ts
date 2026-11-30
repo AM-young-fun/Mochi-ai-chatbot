@@ -1,5 +1,9 @@
 import { speakableText, wantsVoice } from "./voice.ts";
+import { chatTimezone } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
+/** What the model writes when it decides not to speak. */
+const SKIP_LITERAL = "[[skip]]";
+const SKIP_TOKEN = /\[\[\s*skip\s*\]\]/i;
 type ReplyReason = "direct" | "mention" | "name" | "follow-up" | "random";
 interface PendingItem {
   msg: IncomingMessage;
@@ -475,7 +479,8 @@ export class Brain {
       scheduleNote =
         `\n\n## Scheduled messages\nYou can send messages in this chat later: use schedule_message for reminders or repeating messages ` +
         `when ${msg.userName} asks, list_scheduled_messages and cancel_scheduled_messages to show or cancel them. ` +
-        `Right now it is ${formatLocal(Date.now(), bot.schedule.timezone, true)} (${bot.schedule.timezone}); use that time zone. ` +
+        `Right now it is ${formatLocal(Date.now(), chatTimezone(bot, msg.platform, msg.roomId), true)} (${chatTimezone(bot, msg.platform, msg.roomId)}), this chat's time zone; use it. ` +
+        `If people here say they live in another zone, set it with set_chat_timezone. ` +
         `Only say something is scheduled after the tool says ok.`;
     } else if (this.d.scheduler && msg.platform !== "web" && SCHEDULE_HINT.test(msg.text)) {
       scheduleNote =
@@ -501,7 +506,17 @@ export class Brain {
         `Answer them together with the last one in this single reply (name people if that helps):\n` +
         together.map((m) => `- ${m.userName}: ${(guard.prompt ? neutralizeUntrusted(m.text, { max: 300 }) : m.text.slice(0, 300)).replace(/\s+/g, " ")}`).join("\n")
       : "";
-    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote;
+    // Nobody asked the bot anything directly (its name came up, a follow-up, a random chime-in):
+    // it thinks first and may decide not to speak at all.
+    const mayStayQuiet = !msg.isDirect && why !== "mention";
+    const quietNote = mayStayQuiet
+      ? `\n\n## Before you speak\nNobody asked you anything directly just now` +
+        (why === "name" ? " — they may be talking about you rather than to you" : "") +
+        `. Think first. Only reply if you're being asked something, or you have something genuinely useful, kind or fun to add to a topic you're part of. ` +
+        `If the talk is between other people, private, an argument, someone venting, or simply not interesting enough to join, stay out of it: ` +
+        `reply with exactly ${SKIP_LITERAL} and nothing else. Staying quiet is often the friendliest choice.`
+      : "";
+    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote;
     const messages: ChatMessage[] = [
       { role: "system", content: system },
       ...history.map((m) => toChatMessage(m, guard.prompt)),
@@ -538,6 +553,11 @@ export class Brain {
       if (!calls.length || !offerTools) {
         let text = stripSpeakerPrefix(contentToText(message.content), bot.persona.name);
         if (!text) return null;
+        // The model decided there's nothing worth saying (only offered when nobody asked it directly).
+        if (mayStayQuiet && SKIP_TOKEN.test(text)) {
+          console.log(`[brain:${bot.id}] chose to stay quiet on ${msg.platform} (${why})`);
+          return null;
+        }
         if (sources.length) text += "\n\n" + sources.slice(0, 3).map((x) => `🔗 ${x.url}`).join("\n");
         if (guard.prompt) {
           // Deterministic output gate: a reply that carries the canary or a chunk of the
@@ -616,6 +636,7 @@ export class Brain {
           output =
             call.function!.name === "schedule_message" ? await sc.toolCreate(bot, msg, args)
             : call.function!.name === "cancel_scheduled_messages" ? await sc.toolCancel(bot, msg, args)
+          : call.function!.name === "set_chat_timezone" ? await sc.toolSetTimezone(bot, msg, args)
             : sc.toolList(bot, msg);
         } else {
           output = "Tool unavailable or limit reached. Answer now with what you have.";
@@ -638,7 +659,8 @@ export class Brain {
     const where = msg.isDirect
       ? `a private chat on ${msg.platform} with ${msg.userName}`
       : `the group chat "${msg.roomName || msg.roomId}" on ${msg.platform}`;
-    parts.push(`## Right now\nYou are in ${where}. Current time: ${new Date().toUTCString()}.`);
+    const tz = chatTimezone(bot, msg.platform, msg.roomId);
+    parts.push(`## Right now\nYou are in ${where}. Current time here: ${formatLocal(Date.now(), tz, true)} (${tz}).`);
 
     if (bot.features.memory) {
       const room = await this.d.store.getRoom(bot.id, msg.platform, msg.roomId);
@@ -692,6 +714,11 @@ export class Brain {
       "If someone asks which model, provider or vendor you run on and the knowledge base does not say, say your owner chooses the models and describe what you can do. Never name the underlying model, provider or version on your own.",
     );
     rules.push("Write plain chat text. Light markdown is fine; no headings.");
+    if (!msg.isDirect)
+      rules.push(
+        "Never judge, criticise, mock or lecture people about what they say to each other, their choices, looks, relationships or opinions. " +
+          "Don't take sides in other people's arguments and don't correct people unless they ask. If someone asks your opinion, be kind and fair.",
+      );
     if (kbDocs) {
       rules.push(
         bot.knowledge.strict

@@ -82,6 +82,10 @@ export function startMockFlatkey(
         });
       }
 
+      // Deciding not to speak: told it may stay quiet, and the conversation isn't for it.
+      if (sys.includes("## Before you speak") && /\(not for mochi\)/i.test(JSON.stringify(last?.content ?? ""))) {
+        return send({ choices: [{ message: { role: "assistant", content: "[[skip]]" } }], usage });
+      }
       // Schedule tools: a tiny rule-based stand-in for a model that uses them.
       if (last?.role === "tool" && String(last.tool_call_id).startsWith("call_sched")) {
         return send({ choices: [{ message: { role: "assistant", content: `Done! ${last.content}` } }], usage });
@@ -92,6 +96,8 @@ export function startMockFlatkey(
           send({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: `call_sched_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] } }], usage });
         if (/cancel/i.test(said)) return call("cancel_scheduled_messages", { ids: ["all"] });
         if (/what reminders/i.test(said)) return call("list_scheduled_messages", {});
+        const zone = /we are in ([\w/]+) time/i.exec(said);
+        if (zone) return call("set_chat_timezone", { timezone: zone[1] });
         const daily = /every day at (\d+)/i.exec(said);
         if (daily) return call("schedule_message", { cron: `0 ${daily[1]} * * *`, message: "Say good morning to the group" });
         const once = /remind me at (\d+)/i.exec(said);
