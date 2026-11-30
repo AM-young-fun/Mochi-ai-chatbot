@@ -73,6 +73,10 @@ export class TelegramAdapter extends ChannelAdapter {
     const isDirect = m.chat.type === "private";
     const mentionsBot =
       raw.toLowerCase().includes(`@${username.toLowerCase()}`) || m.reply_to_message?.from?.id === tgBotId;
+    const othersTagged = (m.entities ?? m.caption_entities ?? []).some(
+      (e) => (e.type === "mention" && raw.slice(e.offset + 1, e.offset + e.length).toLowerCase() !== username.toLowerCase()) || e.type === "text_mention",
+    );
+    const addressesOthers = !mentionsBot && (othersTagged || (Boolean(m.reply_to_message) && m.reply_to_message?.from?.id !== tgBotId));
 
     const images: ImageInput[] = [];
     if (m.photo?.length) {
@@ -88,6 +92,7 @@ export class TelegramAdapter extends ChannelAdapter {
     if (isDirect || mentionsBot) void ctx.replyWithChatAction("typing").catch(() => {});
     const from = m.from;
     const incoming: IncomingMessage = {
+      addressesOthers,
       botId: this.botId,
       platform: "telegram",
       roomId: String(m.chat.id),

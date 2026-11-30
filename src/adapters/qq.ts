@@ -417,6 +417,7 @@ export class QQAdapter extends ChannelAdapter {
       images,
       isDirect,
       mentionsBot,
+      addressesOthers: ctx.addressesOthers,
       timestamp: d.timestamp ? Date.parse(d.timestamp) || undefined : undefined,
       ref: inboundId,
     };
@@ -445,6 +446,7 @@ export class QQAdapter extends ChannelAdapter {
         userName: string;
         isDirect: boolean;
         mentionsBot: boolean;
+        addressesOthers?: boolean;
         roomName?: string;
         kind: "group" | "dm";
         peer: string;
@@ -462,6 +464,7 @@ export class QQAdapter extends ChannelAdapter {
           isDirect: false,
           // In full-message mode @bot messages come as GROUP_MESSAGE_CREATE too; QQ marks them in mentions[].
           mentionsBot: type === "GROUP_AT_MESSAGE_CREATE" || mentionsThisBot(d),
+          addressesOthers: !(type === "GROUP_AT_MESSAGE_CREATE" || mentionsThisBot(d)) && Array.isArray(d.mentions) && d.mentions.some((m: any) => m && m.is_you !== true),
           roomName: "QQ group",
           kind: "group",
           peer: d.group_openid,

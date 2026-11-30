@@ -53,6 +53,7 @@ export class SlackAdapter extends ChannelAdapter {
       const isDirect = m.channel_type === "im";
       const text: string = m.text ?? "";
       const mentionsBot = text.includes(`<@${this.botUserId}>`);
+      const addressesOthers = !mentionsBot && [...text.matchAll(/<@([A-Z0-9]+)>/g)].some((x) => x[1] !== this.botUserId);
 
       const images: ImageInput[] = [];
       const notes: string[] = [];
@@ -94,6 +95,7 @@ export class SlackAdapter extends ChannelAdapter {
         images,
         isDirect,
         mentionsBot,
+        addressesOthers,
         timestamp: Math.round(Number(m.ts) * 1000),
         ref: String(m.ts),
       };

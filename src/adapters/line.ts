@@ -27,7 +27,7 @@ interface LineEvent {
   timestamp?: number;
   replyToken?: string;
   source?: { type: "user" | "group" | "room"; userId?: string; groupId?: string; roomId?: string };
-  message?: { id?: string; type?: string; text?: string; fileName?: string; fileSize?: number };
+  message?: { id?: string; type?: string; text?: string; fileName?: string; fileSize?: number; mention?: { mentionees?: { isSelf?: boolean; userId?: string }[] } };
 }
 
 export class LineAdapter extends ChannelAdapter {
@@ -146,9 +146,13 @@ export class LineAdapter extends ChannelAdapter {
       }
     }
 
+    // LINE marks @-mentions in message.mention.mentionees; isSelf is the bot itself.
+    const mentionees: any[] = Array.isArray(msg.mention?.mentionees) ? msg.mention.mentionees : [];
+    const tagsBot = mentionees.some((m) => m?.isSelf === true);
     const incoming: IncomingMessage = {
       botId: this.botId,
       platform: "line",
+      addressesOthers: !tagsBot && mentionees.some((m) => m && m.isSelf !== true),
       roomId,
       roomName: isDirect ? undefined : `${source.type} ${roomId.slice(0, 6)}`,
       userId: source.userId ?? roomId,
@@ -156,7 +160,7 @@ export class LineAdapter extends ChannelAdapter {
       text: [String(msg.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
       isDirect,
-      mentionsBot: isDirect,
+      mentionsBot: isDirect || tagsBot,
       timestamp: event.timestamp,
       ref,
     };

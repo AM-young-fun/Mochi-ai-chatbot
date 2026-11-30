@@ -1,6 +1,18 @@
 import { speakableText, wantsVoice } from "./voice.ts";
 import { chatTimezone } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
+/** Each follow-up answer multiplies the chance of the next one by this. */
+const FOLLOW_UP_DECAY = 0.6;
+/** "@someone" at the start or after a space: the message is for that person. */
+const TAGS_SOMEONE = /(^|\s)@[\p{L}\p{N}_.-]{2,}/u;
+/** A message that only acknowledges: nothing to answer. */
+export function isJustAck(text: string): boolean {
+  const t = text.trim().toLowerCase().replace(/[!.~。！～…\s]+/g, " ").trim();
+  if (!t) return true;
+  if (/^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s)+$/u.test(t)) return true;
+  return /^(ok|okay|k|kk|lol|lmao|haha+|hehe+|xd|nice|cool|thx|thanks|ty|yes|yeah|yep|no|nope|sure|right|true|same|wow|omg|gg|ah|oh|hmm+|好的?|好|嗯+|哦+|哈+|嘿+|行|对|谢谢|收到|是的|ok啦|うん|はい|了解|なるほど|w+|草|笑|sim|não|kkk+|rs+|blz|vlw|show)( (ok|lol|haha+|thanks|好的?|哈+))*$/u.test(t);
+}
+
 /** What the model writes when it decides not to speak. */
 const SKIP_LITERAL = "[[skip]]";
 const SKIP_TOKEN = /\[\[\s*skip\s*\]\]/i;
@@ -132,7 +144,7 @@ export interface BrainDeps {
  */
 export class Brain {
   /** Rooms where the bot was just called: how many more messages get the follow-up chance, and until when. */
-  private readonly followUps = new Map<string, { left: number; until: number }>();
+  private readonly followUps = new Map<string, { left: number; until: number; chance: number; people: Set<string> }>();
   constructor(private readonly d: BrainDeps) {}
 
   /** Wired by the server once channels exist (the manager needs the brain, so this is late). */
@@ -433,7 +445,10 @@ export class Brain {
     const roll = () => (this.d.random ?? Math.random)();
     if (reason) {
       if (t.followUpMessages > 0 && t.followUpChance > 0) {
-        this.followUps.set(room, { left: t.followUpMessages, until: Date.now() + FOLLOW_UP_MS });
+        // The people in this exchange: whoever called the bot, plus anyone already in an open window.
+        const people = new Set(this.followUps.get(room)?.people ?? []);
+        people.add(msg.userId);
+        this.followUps.set(room, { left: t.followUpMessages, until: Date.now() + FOLLOW_UP_MS, chance: t.followUpChance, people });
         if (this.followUps.size > 5000) this.followUps.delete(this.followUps.keys().next().value as string);
       }
       return reason;
@@ -441,7 +456,14 @@ export class Brain {
     const w = this.followUps.get(room);
     if (w) {
       if (--w.left <= 0 || Date.now() > w.until) this.followUps.delete(room);
-      if (Date.now() <= w.until && roll() < t.followUpChance) return "follow-up";
+      // Free checks first, so most messages cost nothing: only the people the bot is talking with,
+      // not messages aimed at someone else, and not bare acknowledgements ("ok", "lol", "👍").
+      const ours = w.people.has(msg.userId) && !msg.addressesOthers && !TAGS_SOMEONE.test(msg.text) && !isJustAck(msg.text);
+      if (ours && Date.now() <= w.until && roll() < w.chance) {
+        // Each answer makes the next one less likely, so the exchange winds down by itself.
+        w.chance *= FOLLOW_UP_DECAY;
+        return "follow-up";
+      }
     }
     return t.randomReplyChance > 0 && roll() < t.randomReplyChance ? "random" : null;
   }
@@ -556,6 +578,8 @@ export class Brain {
         // The model decided there's nothing worth saying (only offered when nobody asked it directly).
         if (mayStayQuiet && SKIP_TOKEN.test(text)) {
           console.log(`[brain:${bot.id}] chose to stay quiet on ${msg.platform} (${why})`);
+          // It judged the conversation isn't for it: stop following up here until it's called again.
+          this.followUps.delete(`${bot.id}:${msg.platform}:${msg.roomId}`);
           return null;
         }
         if (sources.length) text += "\n\n" + sources.slice(0, 3).map((x) => `🔗 ${x.url}`).join("\n");

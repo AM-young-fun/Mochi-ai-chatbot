@@ -55,9 +55,9 @@ export class DiscordAdapter extends ChannelAdapter {
     if (m.author.bot || !this.client?.user) return;
     const me = this.client.user;
     const isDirect = m.channel.type === ChannelType.DM;
-    const repliedToBot = m.reference?.messageId
-      ? (await m.fetchReference().catch(() => null))?.author.id === me.id
-      : false;
+    const refAuthor = m.reference?.messageId ? (await m.fetchReference().catch(() => null))?.author.id : undefined;
+    const repliedToBot = refAuthor === me.id;
+    const addressesOthers = !repliedToBot && (Boolean(refAuthor) || [...m.mentions.users.keys()].some((id) => id !== me.id));
 
     const images: ImageInput[] = [...m.attachments.values()]
       .filter((a) => a.contentType?.startsWith("image/"))
@@ -74,6 +74,7 @@ export class DiscordAdapter extends ChannelAdapter {
     const incoming: IncomingMessage = {
       botId: this.botId,
       platform: "discord",
+      addressesOthers,
       roomId: m.channelId,
       roomName: m.guild ? `${m.guild.name} ${roomName ?? ""}`.trim() : roomName,
       userId: m.author.id,

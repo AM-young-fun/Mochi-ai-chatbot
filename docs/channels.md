@@ -104,3 +104,11 @@ When the bot is called directly (an @-mention or a private chat) it always answe
 came up, a follow-up after a mention, or a random chime-in) it first decides whether it has anything worth
 adding, and stays quiet otherwise. In groups it is also told never to judge, mock or lecture people or take
 sides in other people's arguments.
+
+### Knowing when to stop
+
+After an @-mention or its name, the bot may answer follow-ups for a while, decided mostly by free checks
+before any model call: only messages from the people it was talking with, not ones that @-mention or reply to
+someone else (channels set `addressesOthers`), and not bare acknowledgements ("ok", "lol", "哈哈", 👍). Each
+follow-up answer multiplies the chance of the next by 0.6, and the first time the model chooses silence the
+follow-up window closes until the bot is called again. LINE groups now also detect @-mentions of the bot.

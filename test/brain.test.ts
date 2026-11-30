@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { makeStack, msg } from "./helpers.ts";
-import { nameSaid } from "../src/core/brain.ts";
+import { isJustAck, nameSaid } from "../src/core/brain.ts";
 
 let S: Awaited<ReturnType<typeof makeStack>>;
 before(async () => (S = await makeStack()));
@@ -211,36 +211,55 @@ test("memory: a website visitor's name comes from what they say; other platforms
   assert.equal((await S.store.getPerson("mochi", "discord", "u9"))!.displayName, "cooldude99");
 });
 
-test("follow-up window: after a mention, the next few room messages get the follow-up chance, then it closes", () => {
+test("follow-up window: only the same people, not messages for others or bare acks, with a chance that winds down", () => {
   const bot = structuredClone(S.bots.get("mochi")!);
   bot.triggers.replyWhenNameSaid = false;
   bot.triggers.randomReplyChance = 0;
-  bot.triggers.followUpMessages = 3;
-  bot.triggers.followUpChance = 0.5;
+  bot.triggers.followUpMessages = 8;
+  bot.triggers.followUpChance = 0.9;
   const brain = S.brain as any;
   const saved = brain.d.random;
   try {
-    brain.d.random = () => 0.4; // below 0.5: every follow-up roll succeeds
-    const room = { roomId: "fu-room" };
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "chatting before" })), null, "no window yet");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "hey", mentionsBot: true })), "mention");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "and also" })), "follow-up");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, roomId: "other-room", text: "elsewhere" })), null, "only that room");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "two" })), "follow-up");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "three" })), "follow-up");
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "four" })), null, "window used up after 3 messages");
+    brain.d.random = () => 0.5;
+    const room = { roomId: "fu-room", isDirect: false };
+    const sam = (text: string, extra: object = {}) => msg({ ...room, userId: "sam", userName: "Sam", text, ...extra });
+    assert.equal(S.brain.replyReason(bot, sam("chatting before")), null, "no window yet");
+    assert.equal(S.brain.replyReason(bot, sam("hey", { mentionsBot: true })), "mention");
+    assert.equal(S.brain.replyReason(bot, msg({ ...room, userId: "lee", userName: "Lee", text: "what are you two on about" })), null, "someone else: not the bot's conversation");
+    assert.equal(S.brain.replyReason(bot, sam("lol")), null, "a bare acknowledgement needs no answer");
+    assert.equal(S.brain.replyReason(bot, sam("@Lee look at this")), null, "aimed at someone else");
+    assert.equal(S.brain.replyReason(bot, sam("you saw that?", { addressesOthers: true })), null, "replying to someone else");
+    assert.equal(S.brain.replyReason(bot, sam("and what about tomorrow?")), "follow-up", "0.5 < 0.9");
+    assert.equal(S.brain.replyReason(bot, sam("and the day after?")), "follow-up", "0.5 < 0.54 (0.9 × 0.6)");
+    assert.equal(S.brain.replyReason(bot, sam("and next week?")), null, "0.5 > 0.32: winding down");
 
-    brain.d.random = () => 0.6; // above the chance: the window counts down without answering
-    S.brain.replyReason(bot, msg({ ...room, text: "hi again", mentionsBot: true }));
-    assert.equal(S.brain.replyReason(bot, msg({ ...room, text: "x" })), null);
-
+    // 0 messages turns it off.
     bot.triggers.followUpMessages = 0;
     brain.d.random = () => 0;
-    S.brain.replyReason(bot, msg({ roomId: "off-room", text: "yo", mentionsBot: true }));
-    assert.equal(S.brain.replyReason(bot, msg({ roomId: "off-room", text: "next" })), null, "0 messages turns it off");
+    S.brain.replyReason(bot, sam("yo", { roomId: "off-room", mentionsBot: true }));
+    assert.equal(S.brain.replyReason(bot, sam("next", { roomId: "off-room" })), null, "0 messages turns it off");
   } finally {
     brain.d.random = saved;
   }
+});
+
+test("choosing silence on a follow-up ends the window: no more calls until it is called again", async () => {
+  S.bots.update("mochi", { triggers: { followUpMessages: 8, followUpChance: 1, replyWhenNameSaid: false, randomReplyChance: 0 } });
+  try {
+    const room = { platform: "discord" as const, roomId: "skip-room", userId: "sam", userName: "Sam", isDirect: false };
+    await S.brain.handle(msg({ ...room, text: "hey bot", mentionsBot: true }));
+    assert.equal(await S.brain.handle(msg({ ...room, text: "anyway my cat is sick (not for mochi)" })), null, "decided to stay quiet");
+    const calls = S.mock.calls.length;
+    assert.equal(await S.brain.handle(msg({ ...room, text: "vet visit tomorrow" })), null);
+    assert.equal(S.mock.calls.filter((c) => c.path === "/v1/chat/completions").length, S.mock.calls.slice(0, calls).filter((c) => c.path === "/v1/chat/completions").length, "no model call: the window is closed");
+  } finally {
+    S.bots.update("mochi", { triggers: { followUpMessages: 5, followUpChance: 0.5, replyWhenNameSaid: true } });
+  }
+});
+
+test("bare acknowledgements", () => {
+  for (const t of ["ok", "lol", "哈哈哈", "好的", "👍", "kkkk", "なるほど", "ok lol", "thanks!"]) assert.equal(isJustAck(t), true, t);
+  for (const t of ["ok but why?", "好的，那明天呢", "lol what is that"]) assert.equal(isJustAck(t), false, t);
 });
 
 test("not asked directly: the bot may decide to stay quiet; asked directly, it always answers; groups get a no-judging rule", async () => {

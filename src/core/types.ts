@@ -20,6 +20,11 @@ export interface IncomingMessage {
   isDirect: boolean;
   /** The bot was @mentioned or the message replies to the bot. */
   mentionsBot: boolean;
+  /**
+   * The message is aimed at someone else: it @-mentions or replies to another person (and not the bot).
+   * The bot doesn't treat it as part of its own conversation. Set by channels that can tell.
+   */
+  addressesOthers?: boolean;
   timestamp?: number;
   /**
    * Platform id of this exact message, so a channel can quote/reply to it later.
