@@ -2,13 +2,13 @@
 title: "AI Chatbot for Slack Without a Bot Subscription"
 description: "An AI chatbot for Slack can live in your workspace without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup involves."
 published: "2026-11-24"
-updated: "2026-11-24"
+updated: "2026-12-01"
 keywords: ["ai chatbot for slack","slack chatgpt bot","slack chatbot","slack ai bot","slack ai chatbot"]
 ---
 
 An AI chatbot for Slack is a bot that talks in your Slack workspace, in a direct message or in a channel. It can answer questions, remember the people in the room, or stay in character as a regular. Many options are hosted services you install and pay a monthly plan for. You can also host one yourself.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You connect Slack from a web dashboard, and the same bot can also join Discord, Telegram, QQ, LINE or a website chat widget. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You connect Slack from a web dashboard, and the same bot can also join [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or a [website chatbot widget](/blog/chatbot-widget). Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains what those bills are and how to cap them.
 
 ## What an AI chatbot for Slack can be
 
@@ -53,13 +53,13 @@ The Channels guide in the dashboard is the place to copy scopes and token steps.
 
 ## Memory, knowledge and what you pay
 
-Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can see what was written down, forget a person or a room, and download or import a backup. Channel tokens and the Flatkey key are not included in that backup.
+Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can see what was written down, forget a person or a room, and download or import a backup. Channel tokens and the Flatkey key are not included in that backup. The [AI chatbot with memory](/blog/ai-chatbot-with-memory) post covers how that store works and what you can inspect.
 
-For Slack, older channel history can also be backfilled from the platform. That is a difference from Telegram, QQ and LINE, which have no history API for the bot, so those channels only have messages the bot actually received.
+For Slack, older channel history can also be backfilled from the platform. That is a difference from [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot) and [LINE](/blog/line-ai-chatbot), which have no history API for the bot, so those channels only have messages the bot actually received.
 
 Knowledge files are optional. Add text, a document or a public web page, and the bot can look things up on your server. If it should stay inside those documents, turn on **Only answer from the knowledge base**. You can also turn image reading and web search off. Under **Models & abilities** you pick a model for each job and can set a **daily token budget**. Once the budget is reached, the bot goes quiet until the next UTC day.
 
-Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Check current model prices on Flatkey before you choose a model. A server, including [Railway]({{railway}}), is billed by the host.
+Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Check current model prices on Flatkey before you choose a model. A server, including [Railway]({{railway}}), is billed by the host. For a fuller breakdown of AI chatbot pricing, including what optional abilities add and how a daily token budget works, see the [AI chatbot pricing](/blog/ai-chatbot-pricing) post.
 
 This is not an offline, on-device model. Memory and settings stay on your server. To write a reply, Mochi still sends the conversation to the model through Flatkey.
 
@@ -67,7 +67,7 @@ This is not an offline, on-device model. Memory and settings stay on your server
 
 Hosted Slack bots and a Slack ChatGPT bot you install from a marketplace are often easier to start: you sign in, approve an app, and it appears in the workspace. Mochi asks you to host a process and to create your own Slack app. That is a real cost in time.
 
-What you get in return is control. You can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), QQ, LINE or a [website chatbot widget](/blog/chatbot-widget). The code is MIT-licensed on [GitHub]({{github}}).
+What you get in return is control. You can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or a [website chatbot widget](/blog/chatbot-widget). The code is MIT-licensed on [GitHub]({{github}}).
 
 Some people search for a Slack ChatGPT bot. Mochi can talk in Slack with official models from Flatkey. It cannot use an OpenAI key you already have. If you only want to paste a ChatGPT key into a small script, this is a different kind of project.
 
@@ -81,6 +81,9 @@ No. Mochi uses Slack Socket Mode, so Slack does not need to reach a public Reque
 
 **Can I list this bot in the Slack Marketplace?**
 Not with this setup. Slack says apps that use Socket Mode are not currently allowed in the public Slack Marketplace.
+
+**Can the same bot also talk in Telegram, Discord, QQ, LINE or on a website?**
+Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Discord](/blog/discord-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts. LINE is the only Mochi channel that needs a public HTTPS webhook.
 
 **Will it run if my computer is off?**
 Not if Mochi is only running on that computer. Put it on a server if the bot should stay online all day. The [deploy page]({{deploy}}) lists the options.
