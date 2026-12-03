@@ -2,13 +2,13 @@
 title: "LINE AI Chatbot for Your Official Account"
 description: "A LINE AI chatbot can live on your Official Account without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup involves."
 published: "2026-11-25"
-updated: "2026-11-25"
+updated: "2026-12-03"
 keywords: ["line ai chatbot","line chatbot","line bot","line official account chatbot","line messaging api"]
 ---
 
 A LINE AI chatbot talks with people on LINE through a LINE Official Account, in a one-on-one chat or in a group. It can answer questions, remember the people in the room, or stay in character as a regular. Many options are hosted services you subscribe to. You can also host one yourself.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on a server you control. You connect LINE from a web dashboard, and the same bot can also join [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), QQ or a [website chat widget](/blog/chatbot-widget). Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, for hosting if you want the bot online all day, and for the messages LINE itself counts against your Official Account plan.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on a server you control. You connect LINE from a web dashboard, and the same bot can also join [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot) or a [website chat widget](/blog/chatbot-widget). Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, for hosting if you want the bot online all day, and for the messages LINE itself counts against your Official Account plan.
 
 ## What a LINE AI chatbot can be
 
@@ -24,7 +24,8 @@ LINE is the only Mochi channel that needs a public HTTPS address. LINE pushes ev
 
 You need three things:
 
-1. **Mochi on a host with public HTTPS.** The [setup guide]({{guide}}) and [tutorial video]({{tutorial}}) cover the install path. For a bot that should stay up all day, [deploy it on a server]({{deploy}}). [Railway]({{railway}}) is one click and gives you an HTTPS address. 2. **A Flatkey key.** Open **Flatkey API key** in the dashboard, create a key on [Flatkey]({{flatkey}}), paste it and bind it. Mochi verifies the key and stores it only on your server. New Flatkey accounts get $1 in free credit. Mochi does not take your own OpenAI key.
+1. **Mochi on a host with public HTTPS.** The [setup guide]({{guide}}) and [tutorial video]({{tutorial}}) cover the install path. For a bot that should stay up all day, [deploy it on a server]({{deploy}}). [Railway]({{railway}}) is one click and gives you an HTTPS address.
+2. **A Flatkey key.** Open **Flatkey API key** in the dashboard, create a key on [Flatkey]({{flatkey}}), paste it and bind it. Mochi verifies the key and stores it only on your server. New Flatkey accounts get $1 in free credit. Mochi does not take your own OpenAI key.
 3. **A LINE Official Account, plus two values from its Messaging API channel:** the channel secret and a long-lived channel access token. In the dashboard, open **Channels** and pick LINE. The page has the current steps, including the webhook URL for that bot. If a label in LINE's consoles changes, trust the Channels page and [LINE's Messaging API docs](https://developers.line.biz/en/docs/messaging-api/overview/) over a blog post.
 
 The Channels guide currently starts in [LINE Official Account Manager](https://manager.line.biz/): **Settings**, **Messaging API**, **Enable Messaging API**, and pick a provider. The dashboard notes that since September 2024 a Messaging API channel is created this way, not in the Developers console. Copy the **Channel secret** there, set the **Webhook URL** to the address shown in Mochi, and save it. The URL must be public HTTPS.
@@ -57,13 +58,13 @@ Mochi can read images people send on LINE. Voice replies on LINE are text only f
 
 ## Memory, knowledge and what you pay
 
-Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can inspect what was written down, forget a person or a room, and download a backup. Channel tokens and the Flatkey key are not included in that backup. Knowledge files are optional; turn on **Only answer from the knowledge base** if the bot should stay inside your documents. Under **Models & abilities** you can set a **daily token budget**. Once it is reached, the bot goes quiet until the next UTC day.
+Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can inspect what was written down, forget a person or a room, and download a backup, as the [AI chatbot with memory](/blog/ai-chatbot-with-memory) post explains. Channel tokens and the Flatkey key are not included in that backup. Knowledge files are optional; turn on **Only answer from the knowledge base** if the bot should stay inside your documents. Under **Models & abilities** you can set a **daily token budget**. Once it is reached, the bot goes quiet until the next UTC day.
 
-Mochi itself is free under the MIT license. What costs money is the model that writes replies, the host if you use one, and LINE's own messaging plan. The models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. A server, including [Railway]({{railway}}), is billed by the host. This is not an offline, on-device model. Memory stays on your server, but Mochi still sends the conversation to the model through Flatkey to write a reply.
+Mochi itself is free under the MIT license. What costs money is the model that writes replies, the host if you use one, and LINE's own messaging plan. The models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. A server, including [Railway]({{railway}}), is billed by the host. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains those bills in more detail. This is not an offline, on-device model. Memory stays on your server, but Mochi still sends the conversation to the model through Flatkey to write a reply.
 
 ## How this differs from a hosted LINE bot
 
-Hosted LINE bots are often easier to start: you sign up, connect an Official Account, and the vendor keeps the process running. Mochi asks you to host a process with public HTTPS and to connect your own Messaging API channel. That takes more time. In return you can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack) or a [website chatbot widget](/blog/chatbot-widget). The code is MIT-licensed on [GitHub]({{github}}).
+Hosted LINE bots are often easier to start: you sign up, connect an Official Account, and the vendor keeps the process running. Mochi asks you to host a process with public HTTPS and to connect your own Messaging API channel. That takes more time. In return you can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget. The same bot can also talk in [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot) or a [website chatbot widget](/blog/chatbot-widget). The code is MIT-licensed on [GitHub]({{github}}).
 
 If you build Official Account bots for clients, Mochi also has a Japanese page at [/ja/line](/ja/line) written for freelancers and small agencies. This English post is the setup path for a LINE AI chatbot you host yourself. Mochi can talk on LINE with official models from Flatkey. It cannot use an OpenAI key you already have.
 
@@ -83,5 +84,8 @@ Check that the URL is public HTTPS and matches the address shown in Mochi's LINE
 
 **Is the conversation private?**
 Memory stays on your server. Replies still go through Flatkey, so the model provider sees the messages it answers.
+
+**Can the same LINE bot talk in QQ?**
+Yes. The same bot can also join [QQ](/blog/qq-ai-chatbot) and the other channels listed above.
 
 A LINE AI chatbot is worth hosting yourself when you already talk on LINE, and you want the memory, the persona and the model choice under your control. Set it up, send a test message, and check the memory and the answers before you let it talk in a busy group.
