@@ -2,11 +2,13 @@
 title: "Set Up a Knowledge Base Chatbot Without a Subscription"
 description: "A knowledge base chatbot answers from your docs, not a canned script. Here is how to set one up with Mochi, what it costs, and how to check the answers."
 published: "2026-11-19"
-updated: "2026-11-26"
+updated: "2026-12-07"
 keywords: ["knowledge base chatbot","Q&A chatbot","chatbot from your docs","self-hosted support bot"]
 ---
 
 A knowledge base chatbot answers questions from your own documents: help articles, policies, product notes or class materials. It is not a canned FAQ tree, and it is not the same thing as a chat companion whose main job is to remember people.
+
+If the documents are a team handbook, product docs, a course packet, or a campus catalog, the [internal chatbot](/blog/internal-chatbot), [AI documentation assistant](/blog/ai-documentation-assistant), [AI chatbot for education](/blog/ai-chatbot-for-education) and [university chatbot](/blog/university-chatbot) posts cover those setups in more detail. A [small business](/blog/ai-chatbot-for-small-business) support bot is the same idea, aimed at customers.
 
 You can set one up with [Mochi]({{github}}) without a monthly fee for the software. Mochi is open source under the MIT license. You host it yourself, add documents in the dashboard, and connect Discord, Telegram, Slack, QQ, LINE or a chat widget on your website. What you pay for is AI model usage through [Flatkey]({{flatkey}}), plus hosting if you are not running the bot on your own computer.
 
@@ -18,7 +20,7 @@ That is a different job from a group-chat companion, which is built to chat, rem
 
 ## What you actually pay for
 
-**Model usage.** Replies are written by models from Flatkey, Mochi's only supported model provider: one key, one balance and one bill. Check Flatkey's current model prices before choosing a model; your costs depend on the model and the tokens used.
+**Model usage.** Replies are written by models from Flatkey, Mochi's only supported model provider: one key, one balance and one bill. Official models on Flatkey are priced at least 20% below the model makers' official prices. Failed calls cost $0. New Flatkey accounts get $1 of free credit. Check Flatkey's current model prices before choosing a model; your costs depend on the model and the tokens used. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post breaks down those bills and how to cap them.
 
 Retrieval itself does not add a separate search bill. Mochi looks up documents on your server, with no embedding calls. Matching passages then go into the prompt, so the amount of retrieved text affects model usage costs. Under **Models & abilities** you can turn memory, web search or image reading off, and set a **daily token budget** per bot. Once the budget is reached, the bot goes quiet until the next UTC day. **Usage & cost** shows tokens per day by bot, ability and model.
 
@@ -63,14 +65,14 @@ Then ask the same questions in **Playground**. Keep a short list of questions an
 
 Memory and knowledge live on your side, in a local SQLite file (`data/mochi.db`) by default, or in your own PostgreSQL database if you deploy that way. Channel tokens and the Flatkey key stay on your server and are not included in a bot backup.
 
-Each bot's **Memory** tab has **Download backup** and **Import backup**: one JSON file with what the bot remembers, its knowledge base, and its persona and settings. The **Storage** page warns when the data folder is a RAM disk or sits inside a container without a volume.
+Each bot's **Memory** tab has **Download backup** and **Import backup**: one JSON file with what the bot remembers, its knowledge base, and its persona and settings. The [AI chatbot with memory](/blog/ai-chatbot-with-memory) post explains how to inspect, forget, or back up that memory. The **Storage** page warns when the data folder is a RAM disk or sits inside a container without a volume.
 
 Mochi keeps the documents and the memory on your server, but it sends the conversation, including the matching passages, to Flatkey to get a reply. If you put the widget on a website, mention the first-party visitor cookie in your site's privacy or cookie notice.
 
 ## FAQ
 
 **Is the software really free?**
-Yes. Mochi is MIT-licensed. You pay for model usage on Flatkey, and for hosting if you use a server.
+Yes. Mochi is MIT-licensed. You pay for model usage on Flatkey, and for hosting if you use a server. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains those bills.
 
 **Can I plug in my own OpenAI key?**
 No. Mochi works with Flatkey only.
