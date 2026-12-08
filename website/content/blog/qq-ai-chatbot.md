@@ -2,7 +2,7 @@
 title: "QQ AI Chatbot You Create on the Open Platform"
 description: "A QQ AI chatbot can live in groups and private chats without a bot subscription. Here is how to set one up with Mochi, what it costs, and what QQ limits."
 published: "2026-11-26"
-updated: "2026-11-26"
+updated: "2026-12-08"
 keywords: ["qq ai chatbot","qq bot","qq chatbot","ai chatbot for qq"]
 ---
 
@@ -54,9 +54,9 @@ Mochi can read images people send on QQ. Voice replies work in groups and privat
 
 ## Memory, knowledge and what you pay
 
-Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can inspect what was written down, forget a person or a room, and download a backup. Channel tokens and the Flatkey key are not included in that backup. Knowledge files are optional; turn on **Only answer from the knowledge base** if the bot should stay inside your documents. Under **Models & abilities** you can set a **daily token budget**. Once it is reached, the bot goes quiet until the next UTC day.
+Mochi remembers people and conversations, per person and per room. In the **Memory** tab you can inspect what was written down, forget a person or a room, and download a backup, as the [AI chatbot with memory](/blog/ai-chatbot-with-memory) post explains. Channel tokens and the Flatkey key are not included in that backup. Knowledge files are optional; turn on **Only answer from the knowledge base** if the bot should stay inside your documents. Under **Models & abilities** you can set a **daily token budget**. Once it is reached, the bot goes quiet until the next UTC day.
 
-Mochi itself is free under the MIT license. What costs money is the model that writes replies, and the host if you use one. The models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. A server, including [Railway]({{railway}}), is billed by the host. This is not an offline, on-device model. Memory stays on your server, but Mochi still sends the conversation to the model through Flatkey to write a reply.
+Mochi itself is free under the MIT license. What costs money is the model that writes replies, and the host if you use one. The models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Failed calls cost $0. A server, including [Railway]({{railway}}), is billed by the host. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains those bills in more detail. This is not an offline, on-device model. Memory stays on your server, but Mochi still sends the conversation to the model through Flatkey to write a reply.
 
 ## How this differs from a hosted QQ bot
 
