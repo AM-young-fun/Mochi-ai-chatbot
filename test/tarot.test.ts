@@ -75,3 +75,8 @@ test("tarot: the tool is only offered when turned on, and the card's picture rid
     await s.close();
   }
 });
+
+test("tarot: every card ships with its picture, upright and reversed", () => {
+  const missing = TAROT_DECK.flatMap((c) => [false, true].filter((r) => !tarotPicture(c, r)).map((r) => cardFile(c, r)));
+  assert.deepEqual(missing, []);
+});
