@@ -2,7 +2,7 @@
 title: "Chatbot Widget You Add to Your Own Website"
 description: "A chatbot widget can live on your website without a bot subscription. Here is how to add one with Mochi, what it costs, and how visitors are remembered."
 published: "2026-11-23"
-updated: "2026-11-27"
+updated: "2026-12-09"
 keywords: ["chatbot widget","add chatbot to website","website chat widget","website ai chatbot"]
 ---
 
@@ -45,7 +45,7 @@ Each website visitor gets a random id. Mochi keeps it on your site's own domain 
 
 When a visitor says their name in an ordinary way ("my name is Alex"), Mochi uses that name from that reply on. If your site already knows who is logged in, pass it in the snippet with `data-visitor-name="Alex"`.
 
-Because a cookie is involved, mention it in your site's privacy or cookie notice. Memory stays on your server. Replies still go through Flatkey, so the model provider sees the messages it answers. You can open the **Memory** tab, forget one person, and download or import a backup. Channel settings and the Flatkey key are not included in a bot backup.
+Because a cookie is involved, mention it in your site's privacy or cookie notice. Memory stays on your server. Replies still go through Flatkey, so the model provider sees the messages it answers. You can open the **Memory** tab, forget one person, and download or import a backup. Channel settings and the Flatkey key are not included in a bot backup. The [AI chatbot with memory](/blog/ai-chatbot-with-memory) post explains what that record stores and how often it is updated.
 
 ## The character on the widget
 
@@ -55,7 +55,7 @@ Under **Persona, Widget style** you can keep the Mochi character (the default), 
 
 ## What you actually pay for
 
-Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Check current model prices on Flatkey before you choose a model. Your costs depend on the model and the tokens used.
+Mochi itself is free under the MIT license. What costs money is the model that writes replies. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Failed calls cost $0. Check current model prices on Flatkey before you choose a model. Your costs depend on the model and the tokens used. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post breaks down those bills and how to cap them.
 
 A public chatbot widget also needs a host. A server, including [Railway]({{railway}}), is billed by the host. If Mochi is only running on your computer, visitors on the public internet cannot reach the widget. This is not an offline, on-device model: memory stays on your server, and replies still go through Flatkey.
 
