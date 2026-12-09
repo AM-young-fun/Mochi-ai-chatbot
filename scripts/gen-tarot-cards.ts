@@ -42,13 +42,11 @@ export function cardPrompt(card: TarotCard): string {
   const number = card.arcana === "major" ? Number(card.id.slice(6, 8)) : -1;
   const title = card.name.toUpperCase();
   return [
-    `A tarot card illustration of "${card.name}" starring this exact character from the reference picture:`,
-    `an anime girl with wavy pink and lavender hair, violet eyes, a little white mochi hair clip, wearing a lavender and pink hoodie.`,
-    `Scene: Mochi ${card.scene}.`,
-    `Ornate thin gold tarot card border on a deep navy background with tiny stars,`,
-    number >= 0 ? `the roman numeral "${ROMAN[number]}" at the top and the title "${title}" in a banner at the bottom.` : `the title "${title}" in a banner at the bottom.`,
-    `Cute pastel anime style, soft glowing light, clean lines, friendly and never scary.`,
-    `The whole card is visible, upright, portrait orientation, no extra text, no watermark.`,
+    `A tarot card illustration of "${card.name}" starring this exact character: the anime girl with pink and lavender wavy hair,`,
+    `violet eyes and a little white mochi hair clip, wearing a lavender and pink hoodie. She is ${card.scene}.`,
+    `Ornate gold tarot card border with lavender panels and little stars,`,
+    number >= 0 ? `the roman numeral "${ROMAN[number]}" at the top and the title "${title}" at the bottom.` : `the title "${title}" at the bottom.`,
+    `Soft pastel colors, cute anime style, clean lines, friendly and never scary, full card visible, portrait orientation, no other text.`,
   ].join(" ");
 }
 
@@ -113,9 +111,9 @@ async function main(): Promise<void> {
             // A picture already made (e.g. saved from an earlier test as public/tarot/<id>.png) is used as is, not paid for again.
             const saved = path.join(outDir, `${card.id}.png`);
             const raw = fs.existsSync(saved) ? fs.readFileSync(saved) : await generate(card, refDataUrl);
-            const upright = await sharp(raw).resize(720, 1080, { fit: "cover" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+            const upright = await sharp(raw).resize(640, 960, { fit: "cover" }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
             fs.writeFileSync(path.join(outDir, cardFile(card, false)), upright);
-            fs.writeFileSync(path.join(outDir, cardFile(card, true)), await sharp(upright).rotate(180).jpeg({ quality: 84, mozjpeg: true }).toBuffer());
+            fs.writeFileSync(path.join(outDir, cardFile(card, true)), await sharp(upright).rotate(180).jpeg({ quality: 78, mozjpeg: true }).toBuffer());
             console.log(`✓ ${++done}/${todo.length} ${card.name}`);
             break;
           } catch (e) {

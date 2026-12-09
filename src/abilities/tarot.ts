@@ -62,14 +62,14 @@ const RANKS = ["Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "
 // [upright, reversed, scene] for each suit, Ace → King.
 const MINOR: Record<Suit, [string, string, string][]> = {
   wands: [
-    ["a spark of inspiration, a fresh start", "delays, lack of motivation", "a hand from a cloud offering one sprouting wand over hills and a castle, Mochi looking up in wonder"],
+    ["a spark of inspiration, a fresh start", "delays, lack of motivation", "looking up in wonder as a hand from a cloud offers her one sprouting wand, hills and a castle below"],
     ["planning, looking ahead, big plans", "fear of the unknown, playing it safe", "on a castle wall holding a small globe, one wand in hand and another beside her, looking out to sea"],
     ["momentum, expansion, things taking off", "setbacks, slow progress", "on a cliff watching ships sail out, three wands planted beside her"],
     ["celebration, home, a happy milestone", "tension at home, a delayed party", "dancing with flowers under a garland hung between four wands, a castle behind"],
     ["friendly rivalry, competition, sparring", "avoiding conflict, tension", "playfully sparring with five friends' wands crossed in the air"],
     ["recognition, a win, confidence", "self-doubt, a quiet win", "riding a horse in a parade wearing a laurel wreath, six wands raised"],
     ["standing your ground, perseverance", "feeling overwhelmed, giving in", "on a hilltop holding one wand against six wands coming from below, determined"],
-    ["speed, news, things moving fast", "waiting, frustration, slowing down", "eight wands flying through a clear sky over a river, Mochi watching them zoom past"],
+    ["speed, news, things moving fast", "waiting, frustration, slowing down", "watching eight wands zoom through a clear sky over a river"],
     ["resilience, one last push", "exhaustion, wanting to quit", "with a little bandage, leaning on a wand in front of eight wands like a fence, tired but brave"],
     ["a heavy load, responsibility", "letting go of burdens", "carrying ten wands in a big bundle toward a village, wobbling"],
     ["curiosity, exploring, a message of new ideas", "scattered ideas, impatience", "as a young explorer in a desert, holding one tall wand and gazing at it"],
@@ -78,7 +78,7 @@ const MINOR: Record<Suit, [string, string, string][]> = {
     ["vision, leadership, the big picture", "bossiness, high expectations", "on a throne decorated with lions and salamanders, holding a blooming wand"],
   ],
   cups: [
-    ["new feelings, love, an open heart", "bottled-up feelings, emptiness", "a hand from a cloud holding an overflowing golden cup over a lily pond, a dove above, Mochi smiling"],
+    ["new feelings, love, an open heart", "bottled-up feelings, emptiness", "smiling as a hand from a cloud holds out an overflowing golden cup over a lily pond, a dove above"],
     ["partnership, mutual attraction, connection", "a misunderstanding, imbalance", "toasting cups with a friend, a winged lion's head above"],
     ["friendship, celebration, community", "too much partying, feeling left out", "dancing in a circle with two friends, raising three cups, fruit and flowers around"],
     ["daydreaming, apathy, missing an offer", "noticing new chances", "sitting under a tree, arms crossed, three cups on the grass while a hand from a cloud offers a fourth"],
@@ -94,7 +94,7 @@ const MINOR: Record<Suit, [string, string, string][]> = {
     ["emotional balance, kindness, diplomacy", "bottled emotions, moodiness", "on a throne floating on a choppy sea, holding a cup, calm while a ship sails by"],
   ],
   swords: [
-    ["clarity, a breakthrough, the truth", "confusion, mixed messages", "a hand from a cloud holding a sword up through a golden crown over mountains, Mochi gasping"],
+    ["clarity, a breakthrough, the truth", "confusion, mixed messages", "gasping as a hand from a cloud holds a sword up through a golden crown over mountains"],
     ["a stalemate, a hard choice", "information overload, indecision", "sitting blindfolded by the sea holding two crossed swords, a crescent moon above"],
     ["heartache, sad news", "healing, forgiveness", "holding a pillow with a heart pierced by three swords, rain clouds, a little sad but cared for"],
     ["rest, recovery, a pause", "restlessness, burnout", "napping peacefully on a stone bench in a chapel, three swords on the wall, one beneath her"],
@@ -110,7 +110,7 @@ const MINOR: Record<Suit, [string, string, string][]> = {
     ["intellect, authority, truth", "manipulation, harshness", "on a throne with butterflies, holding a sword upright, wise expression"],
   ],
   pentacles: [
-    ["a new opportunity, prosperity", "a missed chance, poor planning", "a hand from a cloud offering a golden coin above a garden gate of roses, Mochi delighted"],
+    ["a new opportunity, prosperity", "a missed chance, poor planning", "delighted as a hand from a cloud offers her a golden coin above a garden gate of roses"],
     ["juggling, balance, adaptability", "overwhelm, too much at once", "juggling two coins inside an infinity ribbon, ships riding big waves behind"],
     ["teamwork, skill, building", "poor teamwork, mediocrity", "carving three coins into a cathedral arch while two people watch and plan"],
     ["saving, security, holding on", "greed, letting go of control", "sitting on a little stool hugging one coin, one on her head and two under her feet, a city behind"],
