@@ -33,7 +33,8 @@ import type { ChatContentPart, ChatMessage, FlatkeyClient, ToolDef } from "../fl
 import type { MemoryStore, Person, StoredMessage } from "../memory/store.ts";
 import type { MemoryUpdater } from "../memory/updater.ts";
 import type { SearchAbility } from "../abilities/search.ts";
-import { TAROT_GUIDE, TAROT_TOOL, drawCard, localDate, tarotPicture } from "../abilities/tarot.ts";
+import { TAROT_GUIDE, TAROT_TOOL, TarotDraws, REDRAW_MS, cardContext, tarotPicture } from "../abilities/tarot.ts";
+import type { DocStore } from "../db/docs.ts";
 import type { KnowledgeHit, KnowledgeStore } from "../knowledge/store.ts";
 import type { BotRegistry, BotSettings } from "./bots.ts";
 import { buildPersonaPrompt } from "./persona.ts";
@@ -136,6 +137,8 @@ export interface BrainDeps {
   scheduler?: Scheduler;
   /** The server's public address, for channels that send pictures as links (LINE). */
   publicUrl?: string;
+  /** Where each person's latest tarot draw is kept (in memory when absent). */
+  docs?: DocStore;
   /** Where the tarot pictures live; overridable for tests. */
   tarotDir?: string;
   /** Overridable for tests. */
@@ -687,8 +690,10 @@ export class Brain {
    * Today's card for the asker (or someone they name in this chat). The same person gets the same card
    * all day in the chat's time zone. The card's pre-made picture is queued to go out with the reply.
    */
+  private tarot?: TarotDraws;
+
   private async drawTarot(bot: BotSettings, msg: IncomingMessage, rawArgs: string, images: NonNullable<BotReply["images"]>): Promise<string> {
-    let args: { for?: unknown; question?: unknown } = {};
+    let args: { for?: unknown; question?: unknown; focus?: unknown } = {};
     try {
       args = JSON.parse(rawArgs || "{}");
     } catch {
@@ -703,8 +708,10 @@ export class Brain {
       const hit = people.find((p) => p.userName.toLowerCase() === w) ?? people.find((p) => p.userName.toLowerCase().includes(w));
       who = hit ? { id: hit.userId, name: hit.userName || wanted } : { id: `name:${w}`, name: wanted };
     }
-    const date = localDate(chatTimezone(bot, msg.platform, msg.roomId));
-    const { card, reversed } = drawCard(`${bot.id}:${msg.platform}:${who.id}`, date);
+    this.tarot ??= new TarotDraws(this.d.docs);
+    const { card, reversed, at, repeat } = await this.tarot.draw(`${bot.id}:${msg.platform}:${who.id}`);
+    const tz = chatTimezone(bot, msg.platform, msg.roomId);
+    const clock = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(t);
     const pic = tarotPicture(card, reversed, this.d.tarotDir);
     if (pic && !images.some((i) => i.name === pic.name)) {
       const base = this.d.publicUrl ?? "";
@@ -712,13 +719,17 @@ export class Brain {
     }
     return JSON.stringify({
       for: who.name,
-      date,
+      drawn_at: clock(at),
+      ...(repeat ? { repeat: true } : {}),
+      next_draw_at: clock(at + REDRAW_MS),
       card: card.name,
       orientation: reversed ? "reversed" : "upright",
       meaning: reversed ? card.reversed : card.upright,
+      ...(reversed ? { upright_meaning_for_contrast: card.upright } : {}),
+      ...cardContext(card),
+      focus: typeof args.focus === "string" && args.focus ? args.focus : "general",
       ...(typeof args.question === "string" && args.question.trim() ? { question: args.question.trim().slice(0, 200) } : {}),
       picture: pic ? "sent with your reply" : "no picture available",
-      note: "This is their card for all of today; asking again gives the same card.",
       how_to_read: TAROT_GUIDE,
     });
   }

@@ -1,8 +1,8 @@
 /**
- * Tarot: a card of the day for each person.
+ * Tarot: a card for each person, redrawn at most every 3 hours.
  *
- * The draw is deterministic: the same person gets the same card (and the same way up) all day in the
- * chat's time zone, however often they ask, and a new one tomorrow. Nothing is stored.
+ * The draw is random; each person's latest card is stored (the "tarot" document), so asking again
+ * within 3 hours shows the same card instead of fishing for a better one.
  *
  * The pictures are made once, ahead of time, by scripts/gen-tarot-cards.ts and shipped in
  * public/tarot/ (so they are in the Docker image). No image is generated while chatting.
@@ -12,12 +12,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { DocStore } from "../db/docs.ts";
+
+type Suit = "wands" | "cups" | "swords" | "pentacles";
 
 export interface TarotCard {
   /** File name stem, e.g. "major-17-the-star" or "cups-05". */
   id: string;
   name: string;
   arcana: "major" | "minor";
+  /** Minor Arcana only. */
+  suit?: Suit;
+  /** 0–21 for the Major Arcana, 1–14 (Ace … King) for the Minor Arcana. */
+  rank: number;
   upright: string;
   reversed: string;
   /** What the picture shows (Mochi plays the figure on the card). */
@@ -50,12 +57,11 @@ const MAJOR: [string, string, string, string][] = [
 ];
 
 const SUITS = {
-  wands: { name: "Wands", theme: "energy, passion and action", prop: "wooden wands with green leaves" },
-  cups: { name: "Cups", theme: "feelings, love and friendship", prop: "golden cups" },
-  swords: { name: "Swords", theme: "thoughts, words and decisions", prop: "silver swords" },
-  pentacles: { name: "Pentacles", theme: "work, money, home and health", prop: "golden coins with a star" },
+  wands: { name: "Wands", element: "Fire", theme: "energy, passion and action", prop: "wooden wands with green leaves" },
+  cups: { name: "Cups", element: "Water", theme: "feelings, love and friendship", prop: "golden cups" },
+  swords: { name: "Swords", element: "Air", theme: "thoughts, words and decisions", prop: "silver swords" },
+  pentacles: { name: "Pentacles", element: "Earth", theme: "work, money, home and body", prop: "golden coins with a star" },
 } as const;
-type Suit = keyof typeof SUITS;
 
 const RANKS = ["Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King"];
 
@@ -132,6 +138,7 @@ export const TAROT_DECK: TarotCard[] = [
     id: `major-${String(i).padStart(2, "0")}-${name.toLowerCase().replace(/^the /, "").replace(/[^a-z]+/g, "-")}`,
     name,
     arcana: "major" as const,
+    rank: i,
     upright,
     reversed,
     scene,
@@ -141,6 +148,8 @@ export const TAROT_DECK: TarotCard[] = [
       id: `${suit}-${String(i + 1).padStart(2, "0")}`,
       name: `${RANKS[i]} of ${SUITS[suit].name}`,
       arcana: "minor" as const,
+      suit,
+      rank: i + 1,
       upright: `${upright} (${SUITS[suit].theme})`,
       reversed,
       scene: `${scene}; ${SUITS[suit].prop} drawn clearly`,
@@ -160,7 +169,70 @@ export function localDate(timeZone: string, now = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-/** Today's card for one person: the same all day, a new one tomorrow. */
+/** How long a draw holds before the person can draw again. */
+export const REDRAW_MS = 3 * 60 * 60_000;
+
+export interface TarotDraw {
+  card: TarotCard;
+  reversed: boolean;
+  /** When this card was drawn (ms). */
+  at: number;
+  /** True when it's the card they already drew less than REDRAW_MS ago. */
+  repeat: boolean;
+}
+
+/**
+ * Each person's latest draw. A new card can be drawn 3 hours after the last one; asking sooner shows
+ * the same card. Kept in the "tarot" document so it survives restarts; entries older than a day are dropped.
+ */
+export class TarotDraws {
+  private draws = new Map<string, { id: string; reversed: boolean; at: number }>();
+  private loaded?: Promise<void>;
+  private saving: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly docs?: DocStore,
+    private readonly random: () => number = Math.random,
+  ) {}
+
+  async draw(person: string, now = Date.now()): Promise<TarotDraw> {
+    await this.load();
+    const last = this.draws.get(person);
+    const card = last && TAROT_DECK.find((c) => c.id === last.id);
+    if (last && card && now - last.at < REDRAW_MS) return { card, reversed: last.reversed, at: last.at, repeat: true };
+    const next = TAROT_DECK[Math.floor(this.random() * TAROT_DECK.length) % TAROT_DECK.length]!;
+    // About one in three cards comes up reversed.
+    const reversed = this.random() < 1 / 3;
+    this.draws.set(person, { id: next.id, reversed, at: now });
+    this.save(now);
+    return { card: next, reversed, at: now, repeat: false };
+  }
+
+  private load(): Promise<void> {
+    this.loaded ??= (async () => {
+      try {
+        const raw = await this.docs?.get("tarot");
+        for (const [k, v] of Object.entries(raw ? JSON.parse(raw) : {})) {
+          const d = v as { id?: unknown; reversed?: unknown; at?: unknown };
+          if (typeof d.id === "string" && typeof d.at === "number") this.draws.set(k, { id: d.id, reversed: d.reversed === true, at: d.at });
+        }
+      } catch (e) {
+        console.error("[tarot] could not read past draws:", (e as Error).message);
+      }
+    })();
+    return this.loaded;
+  }
+
+  private save(now: number): void {
+    for (const [k, v] of this.draws) if (now - v.at > 24 * 60 * 60_000) this.draws.delete(k);
+    if (!this.docs) return;
+    const json = JSON.stringify(Object.fromEntries(this.draws));
+    const docs = this.docs;
+    this.saving = this.saving.then(() => docs.set("tarot", json)).catch((e) => console.error("[tarot] save failed:", e?.message ?? e));
+  }
+}
+
+/** A deterministic card for a seed and date (used for previews and tests). */
 export function drawCard(seed: string, date: string): { card: TarotCard; reversed: boolean } {
   const h = crypto.createHash("sha256").update(`tarot|${seed}|${date}`).digest();
   const card = TAROT_DECK[h.readUInt32BE(0) % TAROT_DECK.length]!;
@@ -182,26 +254,102 @@ export function tarotPicture(card: TarotCard, reversed: boolean, dir = TAROT_DIR
   return fs.existsSync(file) ? { file, urlPath: `/tarot/${name}`, name } : undefined;
 }
 
+/** Where a Major Arcana card sits on the Fool's journey (the big life lessons, 0–21). */
+const JOURNEY = [
+  "the very start of a journey",
+  "having all the tools you need",
+  "listening inward before acting",
+  "nurturing and letting things grow",
+  "building order and structure",
+  "learning from tradition and teachers",
+  "a choice made from the heart",
+  "pushing forward with willpower",
+  "quiet courage and self-control",
+  "stepping back to find your own light",
+  "a turn of the wheel: things are moving",
+  "fairness and owning your choices",
+  "a pause that changes how you see things",
+  "one chapter closing so another can open",
+  "finding the middle way",
+  "noticing what has a hold on you",
+  "a shake-up that clears the ground",
+  "hope returning after a storm",
+  "walking through uncertainty by intuition",
+  "warmth, clarity and simple joy",
+  "a wake-up call and a fresh start",
+  "a cycle complete, ready for the next",
+];
+
+/** What each number means in the Minor Arcana (the same in every suit). */
+const STAGE = [
+  "",
+  "Ace: a seed, a brand-new start",
+  "Two: a choice, balance or partnership",
+  "Three: first growth and teamwork",
+  "Four: stability, a pause to consolidate",
+  "Five: a challenge or friction to work through",
+  "Six: harmony returning, give and take",
+  "Seven: reflection, patience, testing your resolve",
+  "Eight: movement, effort, mastery in progress",
+  "Nine: nearly there, a high point or the last stretch",
+  "Ten: a cycle completed, maybe a heavy load to set down",
+  "Page: a student, curiosity, a message or new idea",
+  "Knight: action and pursuit, sometimes too fast",
+  "Queen: nurturing mastery, inner strength",
+  "King: outer mastery, leadership, responsibility",
+];
+
+const FOCUS = ["general", "love", "friends", "work", "study", "money", "health", "decision"] as const;
+export type TarotFocus = (typeof FOCUS)[number];
+
+/** The structure behind a card, handed to the model so its reading has substance, not just keywords. */
+export function cardContext(card: TarotCard): Record<string, string> {
+  if (card.arcana === "major") {
+    return {
+      arcana: `Major Arcana ${card.rank} — a big life theme, not just today's mood`,
+      lesson: JOURNEY[card.rank]!,
+    };
+  }
+  const suit = SUITS[card.suit!];
+  return {
+    arcana: "Minor Arcana — everyday matters",
+    suit: `${suit.name} (${suit.element}): ${suit.theme}`,
+    stage: STAGE[card.rank]!,
+  };
+}
+
 export const TAROT_TOOL = {
   type: "function" as const,
   function: {
     name: "tarot",
     description:
-      "Draw today's tarot card for someone: a card of the day (same card all day for that person, a new one tomorrow). " +
+      "Draw a tarot card for someone. Each person can draw a new card every 3 hours; asking sooner shows the card they already have. " +
       "Use it when someone asks for a tarot reading, their fortune, or their card for today. The card's picture is sent with your reply.",
     parameters: {
       type: "object",
       properties: {
         for: { type: "string", description: "Name of the person the reading is for, if it's someone else in the chat. Leave empty for the person asking." },
-        question: { type: "string", description: "Their question or area of focus, if they gave one (love, work, today in general…)." },
+        question: { type: "string", description: "Their question in their own words, if they asked one." },
+        focus: {
+          type: "string",
+          enum: [...FOCUS],
+          description: "The area the question is about; general when they just want their card for today.",
+        },
       },
     },
   },
 };
 
 /** How the model should read the card. */
-export const TAROT_GUIDE =
-  "Give a short, warm reading in your own voice: name the card (and that it's reversed if it is), what it suggests for today, " +
-  "and one small practical thing they could do. Tie it to their question if they gave one. Keep it gentle and encouraging, even for " +
-  "'hard' cards like Death or The Tower (they mean change, not disaster). Never predict illness, death, money outcomes or legal results, " +
-  "and never tell anyone to make a big decision because of a card; it's a mirror for reflection, not a fact. Don't describe the picture in detail: they can see it.";
+export const TAROT_GUIDE = [
+  "Read the card in this order, in your own voice and their language, short enough for a chat (about 4–7 sentences):",
+  "1. Name the card and say if it's reversed. Never describe what's drawn on the card (the girl, the colours, the objects): they can see the picture, and describing it is not a reading.",
+  "2. Its core message today, from its meaning and its place in the deck (Major = a bigger life theme; for Minor cards combine the suit's area with the number's stage, e.g. Five of Cups = friction in feelings).",
+  "3. Apply it to their focus or question. Love → how they connect and what they need; work/study → approach, timing, who to lean on; money → habits and choices, never amounts or outcomes; decision → what the card highlights about each path, but the choice stays theirs; general → the mood of the day and where to put their energy.",
+  "4. One small, concrete thing they can do in the next few hours that fits the card.",
+  "5. End with a one-line affirmation they can say to themselves to set their intention (e.g. \"I make room for what's growing\").",
+  "Reversed means the card's energy is blocked, delayed, turned inward or overdone; read it as something to notice and adjust, never as the bad opposite.",
+  "Keep it warm and encouraging, even for 'hard' cards like Death or The Tower (they mean change, not disaster). Never predict illness, death, money amounts, legal results or someone else's feelings as fact, and never tell anyone to make a big decision because of a card.",
+  "If it's a repeat (they asked again before 3 hours passed), say it's still the same card and when they can draw again, then go deeper on a different angle instead of repeating yourself.",
+  "If they ask about health, give the card's general mood and gently say a card can't speak to health. A tarot card is a mirror for reflection; if they ask whether it's real, say so kindly.",
+].join("\n");

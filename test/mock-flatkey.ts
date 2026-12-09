@@ -98,7 +98,7 @@ export function startMockFlatkey(
       }
       if (last?.role === "tool" && last.tool_call_id === "call_tarot") {
         const r = JSON.parse(String(last.content));
-        return send({ choices: [{ message: { role: "assistant", content: `${r.for}, today's card is ${r.card} (${r.orientation}): ${r.meaning}` } }], usage });
+        return send({ choices: [{ message: { role: "assistant", content: `${r.for}, your card is ${r.card} (${r.orientation})${r.repeat ? " (repeat)" : ""}: ${r.meaning}. Next draw at ${r.next_draw_at}.` } }], usage });
       }
       if (last?.role === "user" && body.tools?.some((t: any) => t.function?.name === "schedule_message")) {
         const call = (name: string, args: unknown) =>

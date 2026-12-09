@@ -79,7 +79,7 @@ const port = Number(env.PORT || 3000);
 const hostUrl = env.RENDER_EXTERNAL_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : "");
 const publicUrl = (env.PUBLIC_URL || hostUrl || `http://localhost:${port}`).replace(/\/+$/, "");
 
-const brain = new Brain({ flatkey, store, knowledge, updater, search, bots, secrets, publicUrl });
+const brain = new Brain({ flatkey, store, knowledge, updater, search, bots, secrets, publicUrl, docs: storage.docs });
 
 // Channel tokens are bound per bot in the dashboard. Tokens in .env still work for the first bot.
 const channels = new ChannelManager(bots, secrets, brain, {

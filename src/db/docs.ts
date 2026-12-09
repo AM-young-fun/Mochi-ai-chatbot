@@ -1,5 +1,6 @@
 /**
- * Small settings documents: the bot list, the secrets and the dashboard password hash.
+ * Small settings documents: the bot list, the secrets, the dashboard password hash, scheduled
+ * messages and the latest tarot draw of each person.
  *
  * - SQLite (local): files in DATA_DIR, as always: bots.json, secrets.json (0600), admin-password (0600).
  *   They stay easy to read, back up and edit by hand.
@@ -10,14 +11,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Db } from "./index.ts";
 
-export type DocKey = "bots" | "secrets" | "admin-password" | "schedules";
-export const DOC_KEYS: DocKey[] = ["bots", "secrets", "admin-password", "schedules"];
+export type DocKey = "bots" | "secrets" | "admin-password" | "schedules" | "tarot";
+export const DOC_KEYS: DocKey[] = ["bots", "secrets", "admin-password", "schedules", "tarot"];
 
 const FILES: Record<DocKey, { name: string; private: boolean }> = {
   bots: { name: "bots.json", private: false },
   secrets: { name: "secrets.json", private: true },
   "admin-password": { name: "admin-password", private: true },
   schedules: { name: "schedules.json", private: false },
+  tarot: { name: "tarot.json", private: false },
 };
 
 export interface DocStore {

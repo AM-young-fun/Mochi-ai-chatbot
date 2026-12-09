@@ -113,15 +113,16 @@ someone else (channels set `addressesOthers`), and not bare acknowledgements ("o
 follow-up answer multiplies the chance of the next by 0.6, and the first time the model chooses silence the
 follow-up window closes until the bot is called again. LINE groups now also detect @-mentions of the bot.
 
-## Tarot (card of the day)
+## Tarot
 
-Off by default. Turn it on under **Models & abilities → 🔮 Tarot**. The chat model then gets a `tarot` tool and uses it when someone asks for a reading ("Mochi, what's my tarot today?", "draw a card for Bob").
+Off by default. Turn it on under **Models & abilities → 🔮 Tarot**. The chat model then gets a `tarot` tool and uses it when someone asks for a reading ("Mochi, draw me a tarot card", "what does the card say about my interview?", "draw a card for Bob").
 
-- **One card per person per day.** The card (and whether it's reversed) is worked out from the person and the date in that chat's time zone, so asking again gives the same card, and tomorrow brings a new one. Nothing is stored.
-- **For someone else:** "a card for Bob" uses Bob's own card for today, whoever asks.
+- **A new card every 3 hours.** The draw is random. Each person's latest card is stored (`tarot.json`, or the database), so asking again within 3 hours shows the same card with the time they can draw again, instead of fishing for a better one.
+- **For someone else:** "a card for Bob" uses Bob's own current card, whoever asks.
+- **A real reading, not a picture description.** With the card, the model gets its meaning (and the upright meaning when reversed, for contrast), its place in the deck (Major Arcana: the life lesson on the Fool's journey; Minor Arcana: the suit's element and area plus what the number or court rank means), and the focus of the question (love, friends, work, study, money, health, a decision or general). It reads in a fixed order: the card, its core message, what it means for their question, one small thing to do in the next few hours, and a one-line affirmation to set their intention. It's told never to describe the picture.
 - **The picture goes with the reply,** before the text. Discord, Telegram, Slack (needs `files:write`) and QQ upload the file; LINE links to it, so it needs an https `PUBLIC_URL` (set automatically on Railway and Render). The website widget shows it above the answer.
-- **No image generation while chatting.** All 78 cards (upright and upside down) are made once by `scripts/gen-tarot-cards.ts` and ship in `public/tarot/`, which is copied into the Docker image. A card without a picture is still read, just without one.
-- The model is told to keep readings gentle: "hard" cards mean change, not disaster, and it never predicts health, money or legal outcomes.
+- **No image generation while chatting.** All 78 cards (upright and upside down) ship in `public/tarot/`, which is copied into the Docker image.
+- The model is told to keep readings gentle: "hard" cards mean change, not disaster, and it never predicts health, money amounts, legal results or someone else's feelings as fact.
 
 To make or remake the pictures (Mochi stars in every card, using her own picture as the reference):
 
