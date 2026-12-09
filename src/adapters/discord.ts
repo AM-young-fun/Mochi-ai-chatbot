@@ -1,7 +1,7 @@
 import { ChannelType, Client, Events, GatewayIntentBits, Partials, type Message } from "discord.js";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage } from "../core/types.ts";
+import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
 import { splitMessage } from "./util.ts";
 
 /**
@@ -94,6 +94,7 @@ export class DiscordAdapter extends ChannelAdapter {
 
     try {
       const reply = await this.brain.handle(incoming);
+      if (reply?.images?.length) await this.sendImages(incoming, reply.images).catch((e) => console.error(`[discord:${this.botId}] picture failed:`, e?.message ?? e));
       if (reply) await this.replyTo(incoming, reply.text);
       if (reply?.speak) await this.sendVoice(incoming, reply.speak).catch((e) => console.error(`[discord:${this.botId}] voice failed:`, e?.message ?? e));
     } finally {
@@ -112,6 +113,18 @@ export class DiscordAdapter extends ChannelAdapter {
     const [first, ...rest] = chunks;
     await source.reply({ content: first, allowedMentions: { repliedUser: false } });
     for (const chunk of rest) if ("send" in source.channel) await source.channel.send(chunk);
+  }
+
+  /** Pictures that go with the reply (e.g. a tarot card), as attachments under the message they answer. */
+  async sendImages(msg: IncomingMessage, images: ReplyImage[]): Promise<void> {
+    const source = msg.ref ? this.messageByRef.get(msg.ref) : undefined;
+    const files = images.map((i) => ({ attachment: i.file, name: i.name }));
+    if (source) {
+      await source.reply({ files, allowedMentions: { repliedUser: false } });
+      return;
+    }
+    const channel = await this.client?.channels.fetch(msg.roomId).catch(() => null);
+    if (channel && "send" in channel) await (channel as any).send({ files });
   }
 
   /** The reply as an audio file under the message it answers (Ogg/Opus plays inline). */

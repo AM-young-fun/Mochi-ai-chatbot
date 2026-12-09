@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { TAROT_DECK, cardFile, drawCard, localDate, tarotPicture } from "../src/abilities/tarot.ts";
+import { cardPrompt } from "../scripts/gen-tarot-cards.ts";
+import { makeStack, msg } from "./helpers.ts";
+
+test("tarot: the deck has all 78 cards, each with a unique file name", () => {
+  assert.equal(TAROT_DECK.length, 78);
+  assert.equal(TAROT_DECK.filter((c) => c.arcana === "major").length, 22);
+  assert.equal(new Set(TAROT_DECK.map((c) => c.id)).size, 78);
+  for (const c of TAROT_DECK) assert.match(cardFile(c, true), /^[a-z0-9-]+-reversed\.jpg$/);
+  assert.equal(TAROT_DECK[17]!.id, "major-17-star");
+  assert.equal(TAROT_DECK[22]!.name, "Ace of Wands");
+  assert.equal(TAROT_DECK[77]!.name, "King of Pentacles");
+  assert.match(cardPrompt(TAROT_DECK[17]!), /"XVII".*"THE STAR"/);
+});
+
+test("tarot: one card per person per day, a new one tomorrow", () => {
+  const a = drawCard("mochi:discord:u1", "2026-12-09");
+  assert.deepEqual(drawCard("mochi:discord:u1", "2026-12-09"), a, "same person, same day → same card");
+  const week = ["10", "11", "12", "13", "14", "15", "16"].map((d) => drawCard("mochi:discord:u1", `2026-12-${d}`).card.id);
+  assert.ok(new Set(week).size > 3, "the card changes from day to day");
+  const people = Array.from({ length: 300 }, (_, i) => drawCard(`p${i}`, "2026-12-09"));
+  const reversed = people.filter((p) => p.reversed).length;
+  assert.ok(reversed > 60 && reversed < 140, `about a third reversed, got ${reversed}`);
+});
+
+test("tarot: the day follows the chat's time zone", () => {
+  const t = Date.parse("2026-12-09T03:00:00Z");
+  assert.equal(localDate("Asia/Tokyo", t), "2026-12-09");
+  assert.equal(localDate("America/Los_Angeles", t), "2026-12-08");
+});
+
+test("tarot: missing pictures are skipped, present ones are found", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tarot-"));
+  const star = TAROT_DECK[17]!;
+  assert.equal(tarotPicture(star, false, dir), undefined);
+  fs.writeFileSync(path.join(dir, cardFile(star, false)), "x");
+  assert.equal(tarotPicture(star, false, dir)?.urlPath, "/tarot/major-17-star.jpg");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("tarot: the tool is only offered when turned on, and the card's picture rides with the reply", async () => {
+  const s = await makeStack();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tarot-"));
+  for (const c of TAROT_DECK) for (const r of [false, true]) fs.writeFileSync(path.join(dir, cardFile(c, r)), "jpg");
+  Object.assign((s.brain as any).d, { tarotDir: dir, publicUrl: "https://mochi.example.com" });
+  try {
+    const off = await s.brain.handle(msg({ text: "what's my tarot today?", mentionsBot: true }));
+    assert.ok(off && !off.images, "off by default: no tool, no picture");
+
+    s.bots.update("mochi", { features: { tarot: true } });
+    const r1 = await s.brain.handle(msg({ text: "what's my tarot today?", mentionsBot: true }));
+    assert.match(r1!.text, /^Alice, today's card is /);
+    assert.equal(r1!.images?.length, 1);
+    const img = r1!.images![0]!;
+    assert.ok(img.file.startsWith(dir) && fs.existsSync(img.file));
+    assert.equal(img.url, `https://mochi.example.com/tarot/${img.name}`);
+
+    // Asking again the same day gives the same card.
+    const r2 = await s.brain.handle(msg({ text: "tarot again please?", mentionsBot: true }));
+    assert.equal(r2!.images![0]!.name, img.name);
+
+    // A reading for someone else in the chat uses their card, whoever asks.
+    await s.brain.handle(msg({ userId: "u2", userName: "Bob", text: "hi everyone" }));
+    const forBob = await s.brain.handle(msg({ text: "tarot for Bob", mentionsBot: true }));
+    const bobOwn = await s.brain.handle(msg({ userId: "u2", userName: "Bob", text: "my tarot?", mentionsBot: true }));
+    assert.match(forBob!.text, /^Bob, /);
+    assert.equal(forBob!.images![0]!.name, bobOwn!.images![0]!.name);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    await s.close();
+  }
+});

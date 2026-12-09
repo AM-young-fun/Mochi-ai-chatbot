@@ -33,6 +33,7 @@ import type { ChatContentPart, ChatMessage, FlatkeyClient, ToolDef } from "../fl
 import type { MemoryStore, Person, StoredMessage } from "../memory/store.ts";
 import type { MemoryUpdater } from "../memory/updater.ts";
 import type { SearchAbility } from "../abilities/search.ts";
+import { TAROT_GUIDE, TAROT_TOOL, drawCard, localDate, tarotPicture } from "../abilities/tarot.ts";
 import type { KnowledgeHit, KnowledgeStore } from "../knowledge/store.ts";
 import type { BotRegistry, BotSettings } from "./bots.ts";
 import { buildPersonaPrompt } from "./persona.ts";
@@ -133,6 +134,10 @@ export interface BrainDeps {
   history?: HistoryProvider;
   /** Scheduled messages; set after the channel manager exists. */
   scheduler?: Scheduler;
+  /** The server's public address, for channels that send pictures as links (LINE). */
+  publicUrl?: string;
+  /** Where the tarot pictures live; overridable for tests. */
+  tarotDir?: string;
   /** Overridable for tests. */
   random?: () => number;
 }
@@ -552,7 +557,10 @@ export class Brain {
       ...(kbDocs ? [KNOWLEDGE_TOOL] : []),
       ...(allowWeb ? [SEARCH_TOOL] : []),
       ...(canSchedule ? (SCHEDULE_TOOLS as ToolDef[]) : []),
+      ...(bot.features.tarot ? [TAROT_TOOL as ToolDef] : []),
     ];
+    let tarotCalls = 0;
+    const images: NonNullable<BotReply["images"]> = [];
     let scheduleCalls = 0;
     let actedOnSchedule = false;
     let usedSearch = false;
@@ -599,6 +607,7 @@ export class Brain {
           usedVision: useVision,
           usedKnowledge: [...usedDocs].map(([docId, title]) => ({ docId, title })),
           acted: actedOnSchedule,
+          ...(images.length ? { images } : {}),
         };
       }
 
@@ -662,6 +671,9 @@ export class Brain {
             : call.function!.name === "cancel_scheduled_messages" ? await sc.toolCancel(bot, msg, args)
           : call.function!.name === "set_chat_timezone" ? await sc.toolSetTimezone(bot, msg, args)
             : sc.toolList(bot, msg);
+        } else if (call.function?.name === "tarot" && bot.features.tarot && tarotCalls < 3) {
+          tarotCalls++;
+          output = await this.drawTarot(bot, msg, call.function.arguments ?? "", images);
         } else {
           output = "Tool unavailable or limit reached. Answer now with what you have.";
         }
@@ -669,6 +681,46 @@ export class Brain {
       }
     }
     return null;
+  }
+
+  /**
+   * Today's card for the asker (or someone they name in this chat). The same person gets the same card
+   * all day in the chat's time zone. The card's pre-made picture is queued to go out with the reply.
+   */
+  private async drawTarot(bot: BotSettings, msg: IncomingMessage, rawArgs: string, images: NonNullable<BotReply["images"]>): Promise<string> {
+    let args: { for?: unknown; question?: unknown } = {};
+    try {
+      args = JSON.parse(rawArgs || "{}");
+    } catch {
+      /* empty args */
+    }
+    const wanted = typeof args.for === "string" ? args.for.replace(/^@/, "").trim().slice(0, 60) : "";
+    let who = { id: msg.userId, name: msg.userName };
+    if (wanted && wanted.toLowerCase() !== msg.userName.toLowerCase() && !/^(me|myself|我|自分)$/i.test(wanted)) {
+      // Someone else in this chat: match a name the bot has seen here, so their card is the same whoever asks.
+      const people = msg.platform === "web" ? [] : await this.d.store.roomParticipants(bot.id, msg.platform, msg.roomId, 50);
+      const w = wanted.toLowerCase();
+      const hit = people.find((p) => p.userName.toLowerCase() === w) ?? people.find((p) => p.userName.toLowerCase().includes(w));
+      who = hit ? { id: hit.userId, name: hit.userName || wanted } : { id: `name:${w}`, name: wanted };
+    }
+    const date = localDate(chatTimezone(bot, msg.platform, msg.roomId));
+    const { card, reversed } = drawCard(`${bot.id}:${msg.platform}:${who.id}`, date);
+    const pic = tarotPicture(card, reversed, this.d.tarotDir);
+    if (pic && !images.some((i) => i.name === pic.name)) {
+      const base = this.d.publicUrl ?? "";
+      images.push({ file: pic.file, url: /^https:\/\//.test(base) ? base + pic.urlPath : "", name: pic.name });
+    }
+    return JSON.stringify({
+      for: who.name,
+      date,
+      card: card.name,
+      orientation: reversed ? "reversed" : "upright",
+      meaning: reversed ? card.reversed : card.upright,
+      ...(typeof args.question === "string" && args.question.trim() ? { question: args.question.trim().slice(0, 200) } : {}),
+      picture: pic ? "sent with your reply" : "no picture available",
+      note: "This is their card for all of today; asking again gives the same card.",
+      how_to_read: TAROT_GUIDE,
+    });
   }
 
   private async systemPrompt(

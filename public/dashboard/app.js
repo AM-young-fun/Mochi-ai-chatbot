@@ -402,7 +402,7 @@ function tabOverview(b) {
       <div class="stat"><span>${t("Live channels")}</span><b>${s.channels.filter((c) => c.running).length}</b><small>${t("of {n}", { n: s.channels.length })}</small></div>
     </div>
     <div class="card"><h3>${t("At a glance")}</h3><div class="chips">
-      ${chips(b.features.memory, "🧠 " + t("memory"))} ${chips(b.features.search && !b.knowledge.strict, "🔎 " + t("web search"))} ${chips(b.features.vision, "🖼️ " + t("image reading"))}
+      ${chips(b.features.memory, "🧠 " + t("memory"))} ${chips(b.features.search && !b.knowledge.strict, "🔎 " + t("web search"))} ${chips(b.features.vision, "🖼️ " + t("image reading"))} ${chips(b.features.tarot, "🔮 " + t("tarot"))}
       ${chips(b.knowledge.enabled && s.knowledge.docs > 0, "📚 " + t("knowledge base"))} <span class="chip">💬 ${esc(b.models.chat)}</span>
     </div></div>
     <div class="card"><h3>${t("Channels")}</h3><div class="chips">
@@ -1018,7 +1018,7 @@ async function tabAbilities(b) {
   await ensureModels();
   const n = (id, v, min, max) => `<input type="number" id="${id}" value="${v}" min="${min}" ${max ? `max="${max}"` : ""} />`;
   const modelsLink = '<a href="https://flatkey.ai/models?utm_source=mochi_bot&utm_medium=dashboard&utm_campaign=mochi&utm_content=model_picker" target="_blank" rel="noopener">flatkey.ai/models</a>';
-  const featureToast = { memory: [t("Memory on"), t("Memory off")], search: [t("Web search on"), t("Web search off")], vision: [t("Image reading on"), t("Image reading off")] };
+  const featureToast = { memory: [t("Memory on"), t("Memory off")], search: [t("Web search on"), t("Web search off")], vision: [t("Image reading on"), t("Image reading off")], tarot: [t("Tarot on"), t("Tarot off")] };
   $("#tab").innerHTML = `
     <div class="card">
       <h3>${t("Models")}</h3>
@@ -1037,6 +1037,7 @@ async function tabAbilities(b) {
       <div class="toggle-row"><div><b>🧠 ${t("Memory")}</b><p class="muted small">${t("Remembers people (personality, facts, interests) and what each room talks about. Costs one memory-model call every <b>{n}</b> messages per room.", { n: b.limits.memoryUpdateEvery })}</p></div><label class="switch"><input type="checkbox" id="f-memory" ${b.features.memory ? "checked" : ""} /><span></span></label></div>
       <div class="toggle-row"><div><b>🔎 ${t("Web search")}</b><p class="muted small">${t("Looks up facts it isn't sure about. Each search is one extra search-model call.")} ${b.knowledge.strict ? `<b>${t("Off while “only answer from the knowledge base” is on.")}</b>` : ""}</p></div><label class="switch"><input type="checkbox" id="f-search" ${b.features.search ? "checked" : ""} /><span></span></label></div>
       <div class="toggle-row"><div><b>🖼️ ${t("Image reading")}</b><p class="muted small">${t("Reads images people send, using the vision model. Image input uses more tokens than text.")}</p></div><label class="switch"><input type="checkbox" id="f-vision" ${b.features.vision ? "checked" : ""} /><span></span></label></div>
+      <div class="toggle-row"><div><b>🔮 ${t("Tarot")}</b><p class="muted small">${t("Draws a card of the day for anyone who asks (“Mochi, what's my tarot today?”): the same card all day for that person, a new one tomorrow, sent with its picture. The pictures ship with Mochi, so it costs only the usual chat reply.")}</p></div><label class="switch"><input type="checkbox" id="f-tarot" ${b.features.tarot ? "checked" : ""} /><span></span></label></div>
     </div>
     <div class="card">
       <h3>🔊 ${t("Voice replies")}</h3>
@@ -1074,7 +1075,7 @@ async function tabAbilities(b) {
     </div>
     <div class="sticky-save"><button class="btn primary" id="save-abilities">${t("Save")}</button></div>`;
   wirePickers($("#tab"));
-  for (const k of ["memory", "search", "vision"]) $("#f-" + k).addEventListener("change", (e) => saveBot({ features: { [k]: e.target.checked } }, featureToast[k][e.target.checked ? 0 : 1]));
+  for (const k of ["memory", "search", "vision", "tarot"]) $("#f-" + k).addEventListener("change", (e) => saveBot({ features: { [k]: e.target.checked } }, featureToast[k][e.target.checked ? 0 : 1]));
   $("#sfg-prompt").addEventListener("change", (e) => saveBot({ safeguard: { prompt: e.target.checked } }, e.target.checked ? t("Safeguard on") : t("Safeguard off")));
   $("#sfg-redact").addEventListener("change", (e) => saveBot({ safeguard: { redactSecrets: e.target.checked } }, e.target.checked ? t("Secret scrubbing on") : t("Secret scrubbing off")));
   const picked = (id) => ($("#" + id + "-sel").value === "__custom" ? $("#" + id).value : $("#" + id + "-sel").value).trim();

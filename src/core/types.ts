@@ -46,6 +46,17 @@ export interface BotReply {
    * nothing is generated until it does, and a failure leaves the text reply standing.
    */
   speak?: (format: "mp3" | "opus" | "pcm") => Promise<Buffer>;
+  /** Pictures sent with the reply (JPEG files on disk), e.g. a tarot card. Channels send them before the text. */
+  images?: ReplyImage[];
+}
+
+export interface ReplyImage {
+  /** Absolute path of the JPEG on disk. */
+  file: string;
+  /** Public URL of the same file, for channels that only take links (LINE). Empty when the server has no public address. */
+  url: string;
+  /** File name, e.g. "major-17-star.jpg". */
+  name: string;
 }
 
 /** The channel contract lives in channel.ts; this alias keeps older imports working. */

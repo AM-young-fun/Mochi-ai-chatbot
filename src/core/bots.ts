@@ -60,7 +60,13 @@ export interface BotSettings {
     translateModel: string;
   };
   models: { chat: string; vision: string; memory: string; search: string };
-  features: { memory: boolean; search: boolean; vision: boolean };
+  features: {
+    memory: boolean;
+    search: boolean;
+    vision: boolean;
+    /** The tarot tool: a card of the day for each person, sent with its pre-made picture. Off unless turned on. */
+    tarot: boolean;
+  };
   /**
    * Prompt-injection safeguards. All on by default; MOCHI_PROMPT_SAFEGUARD=0 turns the
    * whole layer off for one process (debugging), per bot or server-wide.
@@ -159,7 +165,7 @@ export const BASE_BOT: Omit<BotSettings, "id" | "createdAt"> = {
   // Defaults are from the Flatkey catalog (flatkey.ai/models). Chat + memory: DeepSeek V4.1 Flash.
   // Vision needs a model that accepts images; search needs one with the native web_search tool.
   models: { chat: "deepseek-v4-1-flash", vision: "gpt-6-luna", memory: "deepseek-v4-1-flash", search: "claude-haiku-5-5" },
-  features: { memory: true, search: true, vision: true },
+  features: { memory: true, search: true, vision: true, tarot: false },
   search: { mode: "messages", maxSearchesPerReply: 2 },
   safeguard: { prompt: true, redactSecrets: true, floodPerMinute: 20 },
   voice: { mode: "off", model: "", voice: "alloy", speed: 1 },

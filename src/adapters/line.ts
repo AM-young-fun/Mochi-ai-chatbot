@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage } from "../core/types.ts";
+import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
 import { fetchAsDataUrl, splitMessage } from "./util.ts";
 
 /**
@@ -166,10 +166,10 @@ export class LineAdapter extends ChannelAdapter {
     };
 
     const answer = await this.brain.handle(incoming);
-    if (answer) await this.replyTo(incoming, answer.text);
+    if (answer) await this.replyTo(incoming, answer.text, answer.images);
   }
 
-  async replyTo(msg: IncomingMessage, text: string): Promise<void> {
+  async replyTo(msg: IncomingMessage, text: string, images: ReplyImage[] = []): Promise<void> {
     this.require("reply");
     const chunks = splitMessage(text, MAX_TEXT);
     const known = msg.ref ? this.replyTokens.get(msg.ref) : undefined;
@@ -177,10 +177,17 @@ export class LineAdapter extends ChannelAdapter {
     const fresh = known && Date.now() - known.at < 55_000;
     if (fresh) this.replyTokens.delete(msg.ref!);
     const [first, ...rest] = chunks;
+    // LINE only takes pictures as https links, so they need the server's public address (PUBLIC_URL).
+    const pictures = images
+      .filter((i) => i.url)
+      .slice(0, 4)
+      .map((i) => ({ type: "image", originalContentUrl: i.url, previewImageUrl: i.url }));
+    const firstMessages = [...pictures, { type: "text", text: first }];
     if (fresh) {
-      await this.api("POST", `${API}/v2/bot/message/reply`, { replyToken: known!.token, messages: [{ type: "text", text: first }] });
+      await this.api("POST", `${API}/v2/bot/message/reply`, { replyToken: known!.token, messages: firstMessages });
     } else {
-      await this.push(msg.isDirect ? { kind: "dm", id: msg.roomId, userId: msg.userId } : { kind: "group", id: msg.roomId }, first);
+      const to = msg.isDirect ? msg.userId || msg.roomId : msg.roomId;
+      await this.api("POST", `${API}/v2/bot/message/push`, { to, messages: firstMessages });
     }
     for (const chunk of rest) {
       await this.push(msg.isDirect ? { kind: "dm", id: msg.roomId, userId: msg.userId } : { kind: "group", id: msg.roomId }, chunk);

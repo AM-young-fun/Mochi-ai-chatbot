@@ -91,6 +91,15 @@ export function startMockFlatkey(
         return send({ choices: [{ message: { role: "assistant", content: `Done! ${last.content}` } }], usage });
       }
       const said = typeof last?.content === "string" ? last.content : "";
+      // "what's my tarot today?" → the tarot tool, optionally for someone else ("tarot for Bob").
+      if (last?.role === "user" && /tarot/i.test(said) && body.tools?.some((t: any) => t.function?.name === "tarot")) {
+        const who = /tarot for (\w+)/i.exec(said)?.[1];
+        return send({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: "call_tarot", type: "function", function: { name: "tarot", arguments: JSON.stringify(who ? { for: who } : {}) } }] } }], usage });
+      }
+      if (last?.role === "tool" && last.tool_call_id === "call_tarot") {
+        const r = JSON.parse(String(last.content));
+        return send({ choices: [{ message: { role: "assistant", content: `${r.for}, today's card is ${r.card} (${r.orientation}): ${r.meaning}` } }], usage });
+      }
       if (last?.role === "user" && body.tools?.some((t: any) => t.function?.name === "schedule_message")) {
         const call = (name: string, args: unknown) =>
           send({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: `call_sched_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] } }], usage });

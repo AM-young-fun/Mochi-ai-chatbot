@@ -106,7 +106,7 @@
       ".mochi-voice{display:inline-block;margin-left:6px;padding:0 4px;border:0;background:none;cursor:pointer;font-size:13px;line-height:1;vertical-align:middle;opacity:.7}.mochi-voice:hover{opacity:1}" +
       ".u{align-self:flex-end;background:" + col + ";color:#fff;border-bottom-right-radius:5px}" +
       ".b{align-self:flex-start;background:#efe9ff;border-bottom-left-radius:5px}" +
-      ".m img{max-width:160px;border-radius:10px;display:block;margin-top:4px}" +
+      ".m img{max-width:160px;border-radius:10px;display:block;margin-top:4px}.m img.card{margin:0 0 6px}" +
       "form{display:flex;gap:6px;padding:10px;border-top:1px solid #f0e4ef}" +
       "input[type=text]{flex:1;border:1.5px solid #f0e4ef;border-radius:999px;padding:9px 14px;font-size:14px;outline:none}" +
       "input[type=text]:focus{border-color:" + col + "}" +
@@ -223,6 +223,12 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
           wait.innerHTML = esc(d.reply || d.error || L.noReply);
+          // Pictures that come with the reply (a tarot card), shown above the text.
+          (d.images || []).forEach(function (u) {
+            var im = document.createElement("img");
+            im.src = abs(u); im.alt = ""; im.className = "card";
+            wait.insertBefore(im, wait.firstChild);
+          });
           if (d.audio) voice(wait, d.audio);
           log.scrollTop = 1e9;
           if (ch) { if (d.reply) { ch.react(d.reply); ch.say(d.reply); } else ch.act("shake"); }

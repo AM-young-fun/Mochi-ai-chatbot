@@ -73,7 +73,13 @@ if (adminAuth.isLegacyPlaintext) {
 const flatkey = new FlatkeyClient(secrets.flatkeyApiKey ?? env.FLATKEY_API_KEY, flatkeyBaseUrl);
 const updater = new MemoryUpdater(flatkey, store, bots);
 const search = new SearchAbility(flatkey);
-const brain = new Brain({ flatkey, store, knowledge, updater, search, bots, secrets });
+const port = Number(env.PORT || 3000);
+// PUBLIC_URL wins. Otherwise use the address the host gives the app (Render, Railway), so a
+// one-click deploy works without filling it in by hand.
+const hostUrl = env.RENDER_EXTERNAL_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : "");
+const publicUrl = (env.PUBLIC_URL || hostUrl || `http://localhost:${port}`).replace(/\/+$/, "");
+
+const brain = new Brain({ flatkey, store, knowledge, updater, search, bots, secrets, publicUrl });
 
 // Channel tokens are bound per bot in the dashboard. Tokens in .env still work for the first bot.
 const channels = new ChannelManager(bots, secrets, brain, {
@@ -126,11 +132,6 @@ await scheduler.load();
 brain.setScheduler(scheduler);
 scheduler.start();
 
-const port = Number(env.PORT || 3000);
-// PUBLIC_URL wins. Otherwise use the address the host gives the app (Render, Railway), so a
-// one-click deploy works without filling it in by hand.
-const hostUrl = env.RENDER_EXTERNAL_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : "");
-const publicUrl = (env.PUBLIC_URL || hostUrl || `http://localhost:${port}`).replace(/\/+$/, "");
 const app = createServer({
   brain,
   bots,

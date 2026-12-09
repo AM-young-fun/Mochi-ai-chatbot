@@ -1,7 +1,8 @@
+import { readFile } from "node:fs/promises";
 import bolt from "@slack/bolt";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage } from "../core/types.ts";
+import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
 import { fetchAsDataUrl } from "./util.ts";
 
 const { App, LogLevel } = bolt;
@@ -107,6 +108,7 @@ export class SlackAdapter extends ChannelAdapter {
 
       const reply = await this.brain.handle(incoming);
       if (!reply) return;
+      if (reply.images?.length) await this.sendImages(incoming, reply.images).catch((e) => console.error(`[slack:${this.botId}] picture failed:`, e?.message ?? e));
       // `say` keeps Bolt's auth/retry handling; it is the same chat.postMessage underneath.
       const [first, ...rest] = reply.text.split(/(?<=\n)(?=.{1,3000})/s);
       await say({ text: first, thread_ts: m.thread_ts });
@@ -128,6 +130,16 @@ export class SlackAdapter extends ChannelAdapter {
     const thread_ts = (msg.ref ? this.threadByRef.get(msg.ref) : undefined) ?? undefined;
     for (const chunk of splitSlack(text)) {
       await client.chat.postMessage({ channel: msg.roomId, text: chunk, ...(thread_ts ? { thread_ts } : {}) });
+    }
+  }
+
+  /** Pictures that go with the reply (e.g. a tarot card), in the same thread. Needs files:write. */
+  async sendImages(msg: IncomingMessage, images: ReplyImage[]): Promise<void> {
+    const client = this.app?.client;
+    if (!client) return;
+    const thread_ts = (msg.ref ? this.threadByRef.get(msg.ref) : undefined) ?? undefined;
+    for (const img of images) {
+      await client.files.uploadV2({ channel_id: msg.roomId, file: await readFile(img.file), filename: img.name, title: img.name.replace(/\.jpg$/, ""), ...(thread_ts ? { thread_ts } : {}) } as any);
     }
   }
 

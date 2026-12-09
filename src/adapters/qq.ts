@@ -1,7 +1,8 @@
+import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage } from "../core/types.ts";
+import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
 import { fetchAsDataUrl, splitMessage } from "./util.ts";
 
 /**
@@ -427,6 +428,7 @@ export class QQAdapter extends ChannelAdapter {
     if (inboundId) this.lastInbound.set(peer, { msgId: inboundId, at: Date.now(), used: 0 });
 
     const answer = await this.brain.handle(incoming);
+    if (answer?.images?.length) await this.sendImages(incoming, answer.images).catch((e) => console.error(`[qq:${this.botId}] picture failed:`, e?.message ?? e));
     if (answer) await this.replyTo(incoming, answer.text);
     if (answer?.speak) await this.sendVoice(incoming, answer.speak).catch((e) => console.error(`[qq:${this.botId}] voice failed:`, e?.message ?? e));
   }
@@ -524,6 +526,32 @@ export class QQAdapter extends ChannelAdapter {
     for (const [i, chunk] of chunks.entries()) {
       const base = ctx.kind === "group" ? `/v2/groups/${ctx.peer}/messages` : `/v2/users/${ctx.peer}/messages`;
       await this.api("POST", base, { content: chunk, msg_type: 0, msg_id: msg.ref, msg_seq: i + 1 });
+    }
+  }
+
+  /**
+   * Pictures that go with the reply (e.g. a tarot card): uploaded as rich media (file_type 1) and sent as a
+   * passive reply (msg_type 7). Groups and private chats only, like voice.
+   */
+  async sendImages(msg: IncomingMessage, images: ReplyImage[]): Promise<void> {
+    const ctx = this.peerByRoom.get(msg.roomId);
+    const v2 = msg.roomId.startsWith("group:") ? "group" : msg.roomId.startsWith("c2c:") ? "c2c" : null;
+    if (!ctx || !v2) return;
+    const base = v2 === "group" ? `/v2/groups/${ctx.peer}` : `/v2/users/${ctx.peer}`;
+    let seq = 40;
+    for (const img of images) {
+      const media = await this.api("POST", `${base}/files`, {
+        file_type: 1,
+        file_data: (await readFile(img.file)).toString("base64"),
+        srv_send_msg: false,
+      });
+      if (!media?.file_info) throw new Error("QQ returned no file_info for the picture upload");
+      await this.api("POST", `${base}/messages`, {
+        content: " ",
+        msg_type: 7,
+        media: { file_info: media.file_info },
+        ...(msg.ref ? { msg_id: msg.ref, msg_seq: seq++ } : {}),
+      });
     }
   }
 

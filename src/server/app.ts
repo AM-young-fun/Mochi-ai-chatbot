@@ -167,6 +167,14 @@ export function createServer(d: ServerDeps) {
       next(err);
     }
   });
+  // Tarot card pictures (made ahead of time, shipped in the image). Public: chats and the widget link to them.
+  app.use(
+    "/tarot",
+    express.static(path.join(d.publicDir, "tarot"), {
+      maxAge: "30d",
+      setHeaders: (r) => r.setHeader("access-control-allow-origin", "*"),
+    }),
+  );
   app.use("/widget", express.static(path.join(d.publicDir, "widget"), { setHeaders: (r) => r.setHeader("access-control-allow-origin", "*") }));
   app.get("/health", (_req, res) => res.json({ ok: true }));
 
@@ -277,7 +285,8 @@ export function createServer(d: ServerDeps) {
         console.error(`[web:${bot.id}] voice failed:`, (e as Error)?.message ?? e);
       }
     }
-    res.json({ reply: reply?.text ?? "", name: bot.persona.name, visitor: userName, ...(audio ? { audio } : {}) });
+    const images = (reply?.images ?? []).map((i) => `/tarot/${i.name}`);
+    res.json({ reply: reply?.text ?? "", name: bot.persona.name, visitor: userName, ...(audio ? { audio } : {}), ...(images.length ? { images } : {}) });
   };
 
   app.options(["/api/widget/chat", "/api/widget/:botId/chat", "/api/widget/:botId/config"], widgetCors);

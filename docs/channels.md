@@ -112,3 +112,21 @@ before any model call: only messages from the people it was talking with, not on
 someone else (channels set `addressesOthers`), and not bare acknowledgements ("ok", "lol", "哈哈", 👍). Each
 follow-up answer multiplies the chance of the next by 0.6, and the first time the model chooses silence the
 follow-up window closes until the bot is called again. LINE groups now also detect @-mentions of the bot.
+
+## Tarot (card of the day)
+
+Off by default. Turn it on under **Models & abilities → 🔮 Tarot**. The chat model then gets a `tarot` tool and uses it when someone asks for a reading ("Mochi, what's my tarot today?", "draw a card for Bob").
+
+- **One card per person per day.** The card (and whether it's reversed) is worked out from the person and the date in that chat's time zone, so asking again gives the same card, and tomorrow brings a new one. Nothing is stored.
+- **For someone else:** "a card for Bob" uses Bob's own card for today, whoever asks.
+- **The picture goes with the reply,** before the text. Discord, Telegram, Slack (needs `files:write`) and QQ upload the file; LINE links to it, so it needs an https `PUBLIC_URL` (set automatically on Railway and Render). The website widget shows it above the answer.
+- **No image generation while chatting.** All 78 cards (upright and upside down) are made once by `scripts/gen-tarot-cards.ts` and ship in `public/tarot/`, which is copied into the Docker image. A card without a picture is still read, just without one.
+- The model is told to keep readings gentle: "hard" cards mean change, not disaster, and it never predicts health, money or legal outcomes.
+
+To make or remake the pictures (Mochi stars in every card, using her own picture as the reference):
+
+```sh
+npm i --no-save sharp
+FLATKEY_API_KEY=fk-... npx tsx scripts/gen-tarot-cards.ts            # skips cards that already exist
+FLATKEY_API_KEY=fk-... npx tsx scripts/gen-tarot-cards.ts --only=major-17-star --force
+```

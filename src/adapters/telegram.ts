@@ -1,7 +1,7 @@
 import { Bot, InputFile, type Context } from "grammy";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage } from "../core/types.ts";
+import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
 import { fetchAsDataUrl, splitMessage } from "./util.ts";
 import { proxyAgent } from "../core/proxy.ts";
 
@@ -109,6 +109,7 @@ export class TelegramAdapter extends ChannelAdapter {
     this.lastByRoom.set(incoming.roomId, { chatId: m.chat.id, messageId: m.message_id });
 
     const reply = await this.brain.handle(incoming);
+    if (reply?.images?.length) await this.sendImages(incoming, reply.images).catch((e) => console.error(`[telegram:${this.botId}] picture failed:`, e?.message ?? e));
     if (reply) await this.replyTo(incoming, reply.text);
     if (reply?.speak) await this.sendVoice(incoming, reply.speak).catch((e) => console.error(`[telegram:${this.botId}] voice failed:`, e?.message ?? e));
   }
@@ -123,6 +124,19 @@ export class TelegramAdapter extends ChannelAdapter {
     for (const [i, chunk] of chunks.entries()) {
       const extra = i === 0 && source ? { reply_parameters: { message_id: source.messageId } } : {};
       await bot.api.sendMessage(Number.isFinite(chatId) ? chatId : msg.roomId, chunk, extra as any);
+    }
+  }
+
+  /** Pictures that go with the reply (e.g. a tarot card), as photos under the message they answer. */
+  async sendImages(msg: IncomingMessage, images: ReplyImage[]): Promise<void> {
+    const bot = this.bot;
+    if (!bot) return;
+    const chatId = Number(msg.roomId);
+    const source = msg.ref ? { messageId: Number(msg.ref) } : this.lastByRoom.get(msg.roomId);
+    for (const img of images) {
+      await bot.api.sendPhoto(Number.isFinite(chatId) ? chatId : msg.roomId, new InputFile(img.file, img.name), (source
+        ? { reply_parameters: { message_id: source.messageId } }
+        : {}) as any);
     }
   }
 
