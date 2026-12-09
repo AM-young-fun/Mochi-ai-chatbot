@@ -12,6 +12,8 @@
  *   --quality=medium                 low | medium | high
  *   --parallel=4                     cards made at the same time
  *
+ * A card saved by hand as public/tarot/<id>.png (from an earlier test) is converted instead of generated.
+ *
  * Every card uses Mochi's own picture (public/widget/characters/mochi-peek.webp) as the reference, so
  * she looks the same on all 78. Cards that already exist are skipped, so a run that stops halfway can
  * simply be started again. Each card is saved upright and upside down (for reversed draws).
@@ -108,7 +110,9 @@ async function main(): Promise<void> {
       for (let card = queue.shift(); card; card = queue.shift()) {
         for (let attempt = 1; ; attempt++) {
           try {
-            const raw = await generate(card, refDataUrl);
+            // A picture already made (e.g. saved from an earlier test as public/tarot/<id>.png) is used as is, not paid for again.
+            const saved = path.join(outDir, `${card.id}.png`);
+            const raw = fs.existsSync(saved) ? fs.readFileSync(saved) : await generate(card, refDataUrl);
             const upright = await sharp(raw).resize(720, 1080, { fit: "cover" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
             fs.writeFileSync(path.join(outDir, cardFile(card, false)), upright);
             fs.writeFileSync(path.join(outDir, cardFile(card, true)), await sharp(upright).rotate(180).jpeg({ quality: 84, mozjpeg: true }).toBuffer());
