@@ -2,7 +2,7 @@
 title: "AI Chatbot with Memory You Can Inspect"
 description: "An AI chatbot with memory can remember people and rooms without a bot subscription. Here is how Mochi stores it, what you can see, and what it costs."
 published: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-10"
 keywords: ["ai chatbot with memory","chatbot with memory","chatbot memory you can inspect","self-hosted chatbot memory"]
 ---
 
@@ -42,7 +42,7 @@ That is not the same as an offline bot. Memory stays on your server. To write a 
 
 ## What you actually pay for
 
-Mochi itself is free under the MIT license. What costs money is the model usage. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. New Flatkey accounts get $1 in free credit. That is the only offer to mention. Mochi does not take your own OpenAI key.
+Mochi itself is free under the MIT license. What costs money is the model usage. Those models come from [Flatkey]({{flatkey}}), priced at least 20% below the model makers' official prices, with one key and one bill. Failed calls cost $0. New Flatkey accounts get $1 in free credit. That is the only offer to mention. Mochi does not take your own OpenAI key. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post breaks down those bills and how to cap them.
 
 Memory adds cost only when it is on: one memory-model call per room every N messages. Retrieval from your knowledge files does not add a separate model call, though matching passages take a little space in the prompt. Web search and image reading are separate abilities, each with their own model, and you can turn them off.
 
@@ -81,6 +81,6 @@ Memory stays in your SQLite file or PostgreSQL database. Replies still go throug
 The same bot can talk in both, and it has one memory store. This article does not claim that your Discord account and your Slack account are automatically treated as one person. People are remembered in the chats where they appear.
 
 **What does memory cost?**
-One memory-model call per room every N messages, with a default of 12, and only while memory is turned on. You can pick a cheaper model for that job and set a daily token budget. Check current prices on Flatkey.
+One memory-model call per room every N messages, with a default of 12, and only while memory is turned on. You can pick a cheaper model for that job and set a daily token budget. Failed calls cost $0. Check current prices on Flatkey, and see the [AI chatbot pricing](/blog/ai-chatbot-pricing) post for the bills and the daily cap.
 
 An AI chatbot with memory is worth hosting yourself when you want the record in front of you, on a server you control, and you want to decide how often it is updated and what it costs. Send a few test messages, open the Memory tab, and correct it before you trust it in a busy room.
