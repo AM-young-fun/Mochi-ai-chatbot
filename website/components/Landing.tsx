@@ -9,6 +9,7 @@ import { PRIVACY } from "@/lib/privacy";
 import { TERMS } from "@/lib/terms";
 import { CHARACTER_AI_FOOTER, CHARACTER_AI_PATH } from "@/lib/character-ai";
 import { DEPLOY } from "@/lib/deploy";
+import { TAROT_ANNOUNCE, TAROT_PATH } from "@/lib/tarot";
 import { ChatDemo } from "./ChatDemo";
 import { Guide } from "./Guide";
 
@@ -107,6 +108,11 @@ export function Landing({ lang }: { lang: Lang }) {
         <section className="hero">
           <div className="wrap hero-in">
             <div className="hero-copy">
+              <a className="announce" href={TAROT_PATH} hrefLang="en" {...cta("hero_tarot")}>
+                <b>🔮 {TAROT_ANNOUNCE[lang].badge}</b>
+                <span>{TAROT_ANNOUNCE[lang].text}</span>
+                <u>{TAROT_ANNOUNCE[lang].link} →</u>
+              </a>
               <h1>
                 {c.hero.h1a}
                 <br />
@@ -252,6 +258,7 @@ export function Landing({ lang }: { lang: Lang }) {
             <a className="gh-link" href={REPO} {...ext} {...cta("footer_github")}><GitHubIcon size={15} />GitHub</a>
             <a href={`${REPO}/blob/main/LICENSE`} {...ext}>{c.footer.license}</a>
             {lang === "en" && <a href="/blog" {...cta("footer_blog")}>Blog</a>}
+            <a href={TAROT_PATH} hrefLang="en" {...cta("footer_tarot")}>{TAROT_ANNOUNCE[lang].footer}</a>
             <a href={CHARACTER_AI_PATH} hrefLang="en" {...cta("footer_character_ai")}>{CHARACTER_AI_FOOTER[lang]}</a>
             <a href={deployPathFor(lang)}>{DEPLOY[lang].footerLink}</a>
             <a href={privacyPathFor(lang)}>{PRIVACY[lang].footerLink}</a>
