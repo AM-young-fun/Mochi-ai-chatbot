@@ -53,6 +53,13 @@ The matrix lives in `CAPABILITY_MATRIX` and a test asserts it never drifts from 
   a message delivered both ways is handled once. The callback carries the same events, so it does not unlock
   messages QQ isn't sending: the group's own "获取群内全部消息" setting still decides that.
 
+## Custom channel
+
+For any chat system without a built-in adapter, the **custom channel** connects a bot to a bridge you run. Mochi
+posts replies (and pictures, and an optional login) to URIs you configure. Your bridge posts incoming messages to
+`/webhook/custom/<botId>`. Both directions are JSON signed with a shared secret. The full protocol, with a minimal
+bridge, is in [custom-channel.md](custom-channel.md).
+
 ## Envelope for every channel
 
 All adapters normalize into `IncomingMessage` and hand it to the same `Brain.handle()`, so memory, personas,

@@ -4,9 +4,10 @@ import type { BotRegistry, BotSettings } from "../core/bots.ts";
 import type { ChannelCreds, ChannelPlatform, SecretsStore } from "../core/secrets.ts";
 import { ChannelAdapter, type ChatTarget, type HistoryMessage, type PlatformAdapter } from "../core/channel.ts";
 import { qqAccessToken } from "../adapters/qq.ts";
+import { CustomAdapter } from "../adapters/custom.ts";
 import { createChannelAdapter, type AdapterCredentials } from "./factory.ts";
 
-export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line"];
+export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line", "custom"];
 
 /**
  * Discord permissions used when the app itself doesn't pin any: View Channel, Send Messages,
@@ -316,6 +317,19 @@ export class ChannelManager {
         }).catch(() => null);
         return { account: me?.username ? `${me.username} (AppID ${creds.qq!.appId})` : `AppID ${creds.qq!.appId}`, link: "https://q.qq.com/" };
       }
+        if (platform === "custom") {
+          const c = creds.custom!;
+          // With a login URI, logging in is the check. Without one there is nothing to call until a message comes.
+          const probe = new CustomAdapter("verify", c, this.brain, this.http);
+          let account: string | undefined;
+          try {
+            account = await probe.login();
+          } catch (err) {
+            if (networkProblem(err) || err instanceof TypeError) throw err;
+            throw new KnownError(`Your login URI refused Mochi: ${(err as Error).message}`);
+          }
+          return { account: account || c.name || new URL(c.sendMessageUri).host };
+        }
         if (platform === "line") {
           const info = await this.getJson("https://api.line.me/v2/bot/info", {
             headers: { authorization: `Bearer ${creds.line!.channelAccessToken}` },
@@ -411,6 +425,33 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
     if (secret.length < 16) throw new Error("The channel secret is on the same Messaging API page, under Channel secret.");
     return { line: { channelAccessToken: token, channelSecret: secret } };
   }
+  if (platform === "custom") {
+    const uri = (k: string, required: boolean) => {
+      const v = s(k);
+      if (!v && !required) return undefined;
+      let u: URL;
+      try {
+        u = new URL(v);
+      } catch {
+        throw new Error(`${k} must be a full URL, like https://bridge.example.com/mochi/${k === "loginUri" ? "login" : k === "sendImageUri" ? "image" : "message"}.`);
+      }
+      if (!/^https?:$/.test(u.protocol)) throw new Error(`${k} must start with https:// (or http:// for a bridge on this machine or network).`);
+      return u.toString();
+    };
+    if (s("secret").length < 16) throw new Error("Use a shared secret of at least 16 characters, e.g. from: openssl rand -hex 32. Your bridge signs with the same one.");
+    const name = s("name").slice(0, 60);
+    const loginUri = uri("loginUri", false);
+    const sendImageUri = uri("sendImageUri", false);
+    return {
+      custom: {
+        ...(name ? { name } : {}),
+        ...(loginUri ? { loginUri } : {}),
+        sendMessageUri: uri("sendMessageUri", true)!,
+        ...(sendImageUri ? { sendImageUri } : {}),
+        secret: s("secret"),
+      },
+    };
+  }
   if (platform === "qq") {
     if (!/^\d{5,}$/.test(s("appId"))) throw new Error("The QQ AppID is a number, e.g. 102012345 (q.qq.com → 开发管理).");
     if (s("appSecret").length < 8) throw new Error("Paste the AppSecret from q.qq.com → 开发管理 (Development).");
@@ -443,6 +484,7 @@ function toAdapterCredentials(p: ChannelPlatform, c: ChannelCreds): AdapterCrede
   if (p === "qq" && c.qq) return { platform: "qq", appId: c.qq.appId, appSecret: c.qq.appSecret };
   if (p === "line" && c.line)
     return { platform: "line", channelAccessToken: c.line.channelAccessToken, channelSecret: c.line.channelSecret };
+  if (p === "custom" && c.custom) return { platform: "custom", ...c.custom };
   return undefined;
 }
 

@@ -40,6 +40,7 @@ const HOSTS: Record<string, string> = {
   discord: "discord.com",
   slack: "slack.com",
   qq: "bots.qq.com / api.sgroup.qq.com",
+  custom: "your bridge's login URI",
 };
 
 /** The message shown in the dashboard when a channel check couldn't reach the platform. */
