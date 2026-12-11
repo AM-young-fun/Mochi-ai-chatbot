@@ -15,6 +15,8 @@ const SECRET = "s3cret-s3cret-s3cret";
 const config = (over: Partial<CustomChannelConfig> = {}): CustomChannelConfig => ({
   sendMessageUri: "https://bridge.example.com/mochi/message",
   sendImageUri: "https://bridge.example.com/mochi/image",
+  sendAudioUri: "https://bridge.example.com/mochi/audio",
+  sendVideoUri: "https://bridge.example.com/mochi/video",
   secret: SECRET,
   ...over,
 });
@@ -88,7 +90,7 @@ test("callbacks without a valid, fresh signature are refused with 401", async ()
 
 test("ping answers with the protocol version; bad envelopes get 400", async () => {
   const adapter = new CustomAdapter("mochi", config(), brain(), bridge().http);
-  assert.deepEqual(await adapter.handleWebhook(...signed({ type: "ping" })), { ok: true, version: 1, bot: "mochi" });
+  assert.deepEqual(await adapter.handleWebhook(...signed({ type: "ping" })), { ok: true, version: 2, bot: "mochi" });
   await assert.rejects(() => adapter.handleWebhook(...signed({ type: "reaction" })), (e: any) => e.status === 400);
   await assert.rejects(() => adapter.handleWebhook(...signed({ type: "message", id: "x" })), (e: any) => e.status === 400);
 });
@@ -108,14 +110,14 @@ test("async: accepted at once, reply posted signed to the send message URI with 
   const { url, body, sigOk } = b.calls[0];
   assert.equal(url, "https://bridge.example.com/mochi/message");
   assert.ok(sigOk, "Mochi signs what it sends");
-  assert.deepEqual(body, { version: 1, botId: "mochi", type: "message", chat: { id: "room-7", kind: "group", userId: "u-1" }, text: "Refunds take 3 days", replyTo: "m1" });
+  assert.deepEqual(body, { version: 2, botId: "mochi", type: "message", chat: { id: "room-7", kind: "group", userId: "u-1" }, text: "Refunds take 3 days", replyTo: "m1" });
 });
 
 test("sync: the reply comes back in the response and nothing is posted", async () => {
   const b = bridge();
   const adapter = new CustomAdapter("mochi", config(), brain("sync answer"), b.http);
   const res = await adapter.handleWebhook(...signed(message({ replyMode: "sync", chat: { id: "dm-1" } })));
-  assert.deepEqual(res, { ok: true, reply: { text: "sync answer", images: [] } });
+  assert.deepEqual(res, { ok: true, reply: { text: "sync answer", images: [], audio: [] } });
   assert.equal(b.calls.length, 0);
 
   const quiet = new CustomAdapter("mochi", config(), brain(null), b.http);
@@ -182,4 +184,68 @@ test("images: inbound base64 must really be an image; outbound pictures go to th
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const MP3 = Buffer.from("ID3-fake-mp3-bytes");
+const speakingBrain = (seen: any[] = []) =>
+  ({
+    publicUrl: "",
+    handle: async (m: any) => {
+      seen.push(m);
+      return { text: "spoken answer", usedSearch: false, usedVision: false, speak: async (format: string) => (format === "mp3" ? MP3 : Buffer.alloc(0)) };
+    },
+  }) as any;
+
+test("audio and video in a callback reach the model as transcript and notes", async () => {
+  const seen: any[] = [];
+  const adapter = new CustomAdapter("mochi", config(), brain("ok", seen), bridge().http);
+  await adapter.handleWebhook(
+    ...signed(
+      message({
+        text: "",
+        audio: [{ url: "https://cdn.example.com/n.ogg", transcript: "how do refunds work?" }, { mimeType: "audio/ogg", durationMs: 12_000 }],
+        video: [{ url: "https://cdn.example.com/c.mp4", mimeType: "video/mp4", caption: "the error I get" }],
+      }),
+    ),
+  );
+  await adapter.drain();
+  assert.equal(seen[0].text, "[voice message] how do refunds work?\n[sent a voice message (audio/ogg, 12s)]\n[sent a video (video/mp4)] the error I get");
+});
+
+test("voice replies: async posts mp3 to the audio URI after the text; sync returns it inline", async () => {
+  const b = bridge();
+  const adapter = new CustomAdapter("mochi", config(), speakingBrain(), b.http);
+  await adapter.handleWebhook(...signed(message()));
+  await adapter.drain();
+  assert.deepEqual(b.calls.map((c) => c.body.type), ["message", "audio"]);
+  const audio = b.calls[1];
+  assert.equal(audio.url, "https://bridge.example.com/mochi/audio");
+  assert.ok(audio.sigOk);
+  assert.deepEqual(audio.body.audio, { name: "voice.mp3", mimeType: "audio/mpeg", data: MP3.toString("base64"), voice: true });
+  assert.equal(audio.body.replyTo, "m1");
+
+  const res: any = await adapter.handleWebhook(...signed(message({ id: "m2", replyMode: "sync" })));
+  assert.equal(res.reply.audio[0].data, MP3.toString("base64"));
+
+  const noAudioUri = bridge();
+  const textOnly = new CustomAdapter("mochi", config({ sendAudioUri: undefined }), speakingBrain(), noAudioUri.http);
+  await textOnly.handleWebhook(...signed(message({ id: "m3" })));
+  await textOnly.drain();
+  assert.deepEqual(noAudioUri.calls.map((c) => c.body.type), ["message"], "no audio URI: text only");
+});
+
+test("sendVideo posts the shared file shape to the video URI, and needs the URI", async () => {
+  const b = bridge();
+  const adapter = new CustomAdapter("mochi", config(), brain(), b.http);
+  await adapter.sendVideo({ kind: "dm", id: "dm-1", userId: "dm-1" }, { name: "clip.mp4", mimeType: "video/mp4", data: Buffer.from("mp4"), url: "https://x/clip.mp4" });
+  assert.equal(b.calls[0].url, "https://bridge.example.com/mochi/video");
+  assert.deepEqual(b.calls[0].body, {
+    version: 2,
+    botId: "mochi",
+    type: "video",
+    chat: { id: "dm-1", kind: "dm", userId: "dm-1" },
+    video: { name: "clip.mp4", mimeType: "video/mp4", data: Buffer.from("mp4").toString("base64"), url: "https://x/clip.mp4" },
+  });
+  const none = new CustomAdapter("mochi", config({ sendVideoUri: undefined }), brain(), b.http);
+  await assert.rejects(() => none.sendVideo({ kind: "dm", id: "x" }, { name: "a.mp4", mimeType: "video/mp4", data: Buffer.from("a") }), /send video URI/);
 });
