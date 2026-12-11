@@ -4,6 +4,7 @@ import { CopyCmd } from "./CopyCmd";
 import { CHARACTER_AI, CHARACTER_AI_FOOTER, CHARACTER_AI_PATH } from "@/lib/character-ai";
 import { INSTALL_COMMAND } from "@/lib/install";
 import { DEPLOY } from "@/lib/deploy";
+import { TAROT_ANNOUNCE, TAROT_PATH } from "@/lib/tarot";
 import { PRIVACY } from "@/lib/privacy";
 import { TERMS } from "@/lib/terms";
 import { postPath } from "@/lib/blog";
@@ -395,6 +396,7 @@ export function CharacterAiPage() {
             <a className="gh-link" href={REPO} {...ext} data-cta="cai_footer_github"><GitHubIcon size={15} /><NewTab>GitHub</NewTab></a>
             <a href={`${REPO}/blob/main/LICENSE`} {...ext}><NewTab>MIT License</NewTab></a>
             <a href="/blog" data-cta="cai_footer_blog">Blog</a>
+            <a href={TAROT_PATH} data-cta="cai_footer_tarot">{TAROT_ANNOUNCE.en.footer}</a>
             <a href={CHARACTER_AI_PATH} hrefLang="en" aria-current="page">{CHARACTER_AI_FOOTER.en}</a>
             <a href={deployPathFor(LANG)}>{DEPLOY.en.footerLink}</a>
             <a href={privacyPathFor(LANG)}>{PRIVACY.en.footerLink}</a>

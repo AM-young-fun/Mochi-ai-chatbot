@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CHARACTER_AI_PATH } from "./character-ai";
+import { TAROT_PATH } from "./tarot";
 import { CONTENT, LANGS, type Lang } from "./content";
 
 export { flatkeyKeyUrl } from "./links";
@@ -148,7 +149,17 @@ export const tutorialUrlFor = (lang: Lang) => SITE_URL + tutorialPathFor(lang);
 export const characterAiUrl = () => SITE_URL + CHARACTER_AI_PATH;
 
 export function characterAiMetadata(title: string, description: string): Metadata {
-  const url = characterAiUrl();
+  return englishPageMetadata(characterAiUrl(), title, description);
+}
+
+/** English-only tarot feature page. Same rules as the Character.AI page: no hreflang alternates. */
+export const tarotUrl = () => SITE_URL + TAROT_PATH;
+
+export function tarotMetadata(title: string, description: string): Metadata {
+  return englishPageMetadata(tarotUrl(), title, description);
+}
+
+function englishPageMetadata(url: string, title: string, description: string): Metadata {
   const imageAlt = "Mochi share card: your own AI chatbot, on your own server, for Discord, Telegram, Slack, QQ, LINE and your website.";
   return {
     metadataBase: new URL(SITE_URL),
