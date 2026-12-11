@@ -7,6 +7,7 @@ import { TelegramAdapter } from "../adapters/telegram.ts";
 import { SlackAdapter } from "../adapters/slack.ts";
 import { QQAdapter } from "../adapters/qq.ts";
 import { LineAdapter } from "../adapters/line.ts";
+import { WeChatAdapter } from "../adapters/wechat.ts";
 
 /** Platforms that have an adapter at all ("web" is served by the HTTP server). */
 export type ChatPlatform = Exclude<Platform, "web">;
@@ -17,7 +18,8 @@ export type AdapterCredentials =
   | { platform: "telegram"; token: string }
   | { platform: "slack"; botToken: string; appToken: string }
   | { platform: "qq"; appId: string; appSecret: string }
-  | { platform: "line"; channelAccessToken: string; channelSecret: string };
+  | { platform: "line"; channelAccessToken: string; channelSecret: string }
+  | { platform: "wechat"; appId: string; appSecret: string; token: string; encodingAESKey?: string };
 
 type Builder = {
   [K in ChatPlatform]: (botId: string, creds: Extract<AdapterCredentials, { platform: K }>, brain: Brain) => ChannelAdapter;
@@ -33,6 +35,8 @@ const BUILDERS: Builder = {
   slack: (botId, c, brain) => new SlackAdapter(botId, c.botToken, c.appToken, brain),
   qq: (botId, c, brain) => new QQAdapter(botId, c.appId, c.appSecret, brain),
   line: (botId, c, brain) => new LineAdapter(botId, c.channelAccessToken, c.channelSecret, brain),
+  wechat: (botId, c, brain) =>
+    new WeChatAdapter(botId, { appId: c.appId, appSecret: c.appSecret, token: c.token, encodingAESKey: c.encodingAESKey }, brain),
 };
 
 export function isChatPlatform(p: string): p is ChatPlatform {
@@ -61,4 +65,6 @@ export const CAPABILITY_MATRIX: Record<ChatPlatform, string[]> = {
   qq: ["reply", "send", "media"],
   // LINE replies with a one-shot replyToken and needs an HTTPS webhook; no history API.
   line: ["reply", "send", "media"],
+  // WeChat Official Account: callback URL in, customer service API out (48-hour window); one-to-one chats only.
+  wechat: ["reply", "send", "media", "typing"],
 };

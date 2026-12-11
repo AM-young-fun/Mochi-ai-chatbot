@@ -7,6 +7,8 @@ export interface ChannelCreds {
   qq?: { appId: string; appSecret: string };
   /** LINE Messaging API: channel access token + channel secret (for webhook signatures). */
   line?: { channelAccessToken: string; channelSecret: string };
+  /** WeChat Official Account: AppID + AppSecret (access token), and the 服务器配置 Token / EncodingAESKey (callbacks). */
+  wechat?: { appId: string; appSecret: string; token: string; encodingAESKey?: string };
 }
 export type ChannelPlatform = keyof ChannelCreds;
 
@@ -109,6 +111,7 @@ export class SecretsStore {
       if (c.slack?.botToken === token || c.slack?.appToken === token) return { botId, platform: "slack" };
       if (c.qq?.appId === token) return { botId, platform: "qq" };
       if (c.line?.channelAccessToken === token) return { botId, platform: "line" };
+      if (c.wechat?.appId === token) return { botId, platform: "wechat" };
     }
     return undefined;
   }

@@ -4,9 +4,10 @@ import type { BotRegistry, BotSettings } from "../core/bots.ts";
 import type { ChannelCreds, ChannelPlatform, SecretsStore } from "../core/secrets.ts";
 import { ChannelAdapter, type ChatTarget, type HistoryMessage, type PlatformAdapter } from "../core/channel.ts";
 import { qqAccessToken } from "../adapters/qq.ts";
+import { WeChatAdapter } from "../adapters/wechat.ts";
 import { createChannelAdapter, type AdapterCredentials } from "./factory.ts";
 
-export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line"];
+export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line", "wechat"];
 
 /**
  * Discord permissions used when the app itself doesn't pin any: View Channel, Send Messages,
@@ -133,24 +134,34 @@ export class ChannelManager {
     }
   }
   /**
-   * Deliver a webhook payload to a channel adapter. LINE is the only channel that needs this:
-   * it has no socket, so the HTTP route hands the raw body here after checking the signature.
-   * Returns false when that bot has no running adapter, so the route can answer 404.
+   * Deliver a webhook payload to a channel adapter (LINE, QQ's HTTP callback, WeChat). These channels push
+   * to us, so the HTTP route hands the raw body here and the adapter checks the signature.
+   * Returns false when that bot has no running adapter, otherwise what to answer.
+   * `query` carries signatures that come in the URL instead of headers (WeChat).
    */
-  /** Hands a webhook delivery to the running adapter. false = no such channel running; otherwise what to answer. */
   async handleWebhook(
     botId: string,
     platform: ChannelPlatform,
     rawBody: string,
     signature?: string,
     timestamp?: string,
+    query?: Record<string, string>,
   ): Promise<false | { body?: unknown }> {
     const adapter = this.running.get(`${botId}:${platform}`) as
-      | (ChannelAdapter & { handleWebhook?: (body: string, sig?: string, ts?: string) => Promise<unknown> })
+      | (ChannelAdapter & { handleWebhook?: (body: string, sig?: string, ts?: string, query?: Record<string, string>) => Promise<unknown> })
       | undefined;
     if (!adapter?.handleWebhook) return false;
-    const body = await adapter.handleWebhook(rawBody, signature, timestamp);
+    const body = await adapter.handleWebhook(rawBody, signature, timestamp, query);
     return { body: body ?? undefined };
+  }
+
+  /** URL check for channels that verify the callback with a GET (WeChat's echostr). false = channel not running. */
+  async verifyWebhook(botId: string, platform: ChannelPlatform, query: Record<string, string>): Promise<false | string> {
+    const adapter = this.running.get(`${botId}:${platform}`) as
+      | (ChannelAdapter & { verifyWebhook?: (query: Record<string, string>) => Promise<string> })
+      | undefined;
+    if (!adapter?.verifyWebhook) return false;
+    return adapter.verifyWebhook(query);
   }
 
 
@@ -316,6 +327,17 @@ export class ChannelManager {
         }).catch(() => null);
         return { account: me?.username ? `${me.username} (AppID ${creds.qq!.appId})` : `AppID ${creds.qq!.appId}`, link: "https://q.qq.com/" };
       }
+        if (platform === "wechat") {
+          // Logging in is fetching an access token; a throwaway adapter does it with the same code the channel uses.
+          const probe = new WeChatAdapter("verify", creds.wechat!, this.brain, this.http);
+          try {
+            await probe.token(true);
+          } catch (err) {
+            if (networkProblem(err) || err instanceof TypeError) throw err;
+            throw new KnownError(`WeChat refused this account: ${(err as Error).message}.`);
+          }
+          return { account: `AppID ${creds.wechat!.appId}`, link: "https://mp.weixin.qq.com/" };
+        }
         if (platform === "line") {
           const info = await this.getJson("https://api.line.me/v2/bot/info", {
             headers: { authorization: `Bearer ${creds.line!.channelAccessToken}` },
@@ -411,6 +433,14 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
     if (secret.length < 16) throw new Error("The channel secret is on the same Messaging API page, under Channel secret.");
     return { line: { channelAccessToken: token, channelSecret: secret } };
   }
+  if (platform === "wechat") {
+    const aesKey = s("encodingAESKey");
+    if (!/^wx[0-9a-f]{16}$/i.test(s("appId"))) throw new Error("A WeChat AppID looks like wx followed by 16 letters and digits (公众平台 → 设置与开发 → 基本配置).");
+    if (!/^[0-9a-f]{32}$/i.test(s("appSecret"))) throw new Error("The AppSecret is 32 letters and digits, on the same 基本配置 page (reset it there if you never saved it).");
+    if (!/^[A-Za-z0-9]{3,32}$/.test(s("token"))) throw new Error("The Token is the 3 to 32 letters or digits you typed under 服务器配置 → 令牌(Token).");
+    if (aesKey && !/^[A-Za-z0-9]{43}$/.test(aesKey)) throw new Error("The EncodingAESKey is exactly 43 letters and digits (服务器配置 → 消息加解密密钥). Leave it empty for 明文模式.");
+    return { wechat: { appId: s("appId"), appSecret: s("appSecret"), token: s("token"), ...(aesKey ? { encodingAESKey: aesKey } : {}) } };
+  }
   if (platform === "qq") {
     if (!/^\d{5,}$/.test(s("appId"))) throw new Error("The QQ AppID is a number, e.g. 102012345 (q.qq.com → 开发管理).");
     if (s("appSecret").length < 8) throw new Error("Paste the AppSecret from q.qq.com → 开发管理 (Development).");
@@ -422,7 +452,7 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
 }
 
 function tokensOf(c: ChannelCreds): string[] {
-    return [c.discord?.token, c.telegram?.token, c.slack?.botToken, c.slack?.appToken, c.qq?.appId, c.line?.channelAccessToken].filter(
+    return [c.discord?.token, c.telegram?.token, c.slack?.botToken, c.slack?.appToken, c.qq?.appId, c.line?.channelAccessToken, c.wechat?.appId].filter(
       (t): t is string => Boolean(t),
     );
 }
@@ -443,6 +473,7 @@ function toAdapterCredentials(p: ChannelPlatform, c: ChannelCreds): AdapterCrede
   if (p === "qq" && c.qq) return { platform: "qq", appId: c.qq.appId, appSecret: c.qq.appSecret };
   if (p === "line" && c.line)
     return { platform: "line", channelAccessToken: c.line.channelAccessToken, channelSecret: c.line.channelSecret };
+  if (p === "wechat" && c.wechat) return { platform: "wechat", ...c.wechat };
   return undefined;
 }
 

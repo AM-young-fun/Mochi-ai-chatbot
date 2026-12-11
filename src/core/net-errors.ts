@@ -40,14 +40,15 @@ const HOSTS: Record<string, string> = {
   discord: "discord.com",
   slack: "slack.com",
   qq: "bots.qq.com / api.sgroup.qq.com",
+  wechat: "api.weixin.qq.com",
 };
 
 /** The message shown in the dashboard when a channel check couldn't reach the platform. */
 export function unreachableMessage(platform: string, detail: string): string {
-  const name = platform === "qq" ? "QQ" : platform[0].toUpperCase() + platform.slice(1);
+  const name = platform === "qq" ? "QQ" : platform === "wechat" ? "WeChat" : platform[0].toUpperCase() + platform.slice(1);
   return (
     `Couldn't reach ${name} (${HOSTS[platform] ?? platform}) from the computer running Mochi: ${detail}. ` +
-    `Your ${platform === "qq" ? "AppID / AppSecret" : "token"} wasn't checked yet, so this is a network problem, not a wrong ${platform === "qq" ? "AppID or AppSecret" : "token"}. ` +
+    `Your ${platform === "qq" || platform === "wechat" ? "AppID / AppSecret" : "token"} wasn't checked yet, so this is a network problem, not a wrong ${platform === "qq" || platform === "wechat" ? "AppID or AppSecret" : "token"}. ` +
     `If you use a proxy or VPN app (Clash, Surge, V2Ray…), add HTTPS_PROXY=http://127.0.0.1:7890 (your proxy's HTTP port) to .env and restart Mochi.`
   );
 }

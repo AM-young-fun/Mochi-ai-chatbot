@@ -30,14 +30,14 @@ even when several messages are in flight (a per-room "last message" is a race; a
 
 ## Capabilities (what each platform can actually do)
 
-| capability | meaning | discord | telegram | slack | qq | web |
-|---|---|:-:|:-:|:-:|:-:|:-:|
-| `reply` | answer a specific message (quote / thread / passive) | ✅ | ✅ | ✅ | ✅ (needs `msg_id`) | ✅ |
-| `send` | send without being asked (channel post, DM a person) | ✅ | ✅ | ✅ | ⚠️ quota-limited | ✅ |
-| `history` | backfill older messages from the platform API | ✅ | ❌ no API | ✅ | ❌ no API | n/a |
-| `media` | download attachments for the vision model | ✅ | ✅ | ✅ | ✅ | ✅ (`data:` URL) |
-| `threads` | keep replies in a thread | ✅ | ❌ | ✅ | ❌ | ❌ |
-| `typing` | typing indicator | ✅ | ✅ | ✅ | ❌ | ❌ |
+| capability | meaning | discord | telegram | slack | qq | line | wechat | web |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `reply` | answer a specific message (quote / thread / passive) | ✅ | ✅ | ✅ | ✅ (needs `msg_id`) | ✅ | ✅ (customer service API) | ✅ |
+| `send` | send without being asked (channel post, DM a person) | ✅ | ✅ | ✅ | ⚠️ quota-limited | ⚠️ monthly quota | ⚠️ 48-hour window | ✅ |
+| `history` | backfill older messages from the platform API | ✅ | ❌ no API | ✅ | ❌ no API | ❌ no API | ❌ no API | n/a |
+| `media` | download attachments for the vision model | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (`data:` URL) |
+| `threads` | keep replies in a thread | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `typing` | typing indicator | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
 
 The matrix lives in `CAPABILITY_MATRIX` and a test asserts it never drifts from what the adapters declare.
 
@@ -52,6 +52,23 @@ The matrix lives in `CAPABILITY_MATRIX` and a test asserts it never drifts from 
   gateway and, when a callback URL is set on q.qq.com (`/webhook/qq/<botId>`, Ed25519-signed), over HTTP too;
   a message delivered both ways is handled once. The callback carries the same events, so it does not unlock
   messages QQ isn't sending: the group's own "获取群内全部消息" setting still decides that.
+
+### WeChat (微信公众号)
+
+Mochi talks to WeChat only through the official [Official Account platform](https://mp.weixin.qq.com/), never through
+personal-account or reverse-engineered protocols (those break WeChat's terms and get accounts banned). It needs a
+**verified Service Account** (认证服务号), because replies go out as customer service messages (客服消息).
+
+| Piece | How it works |
+| --- | --- |
+| Login / auth | AppID + AppSecret → access token from `/cgi-bin/stable_token`, cached until 5 minutes before it expires, refreshed once on `40001`/`42001`. The server's IP must be on the account's IP whitelist. |
+| Inbound callback | `GET /webhook/wechat/<botId>` answers the URL check (echostr); `POST` receives messages. Both are signed with the Token (`sha1` of sorted token/timestamp/nonce), stale timestamps are refused, and in safe mode the body is checked with `msg_signature` and AES-decrypted with the EncodingAESKey. |
+| Send message | The webhook answers `success` at once (WeChat gives up after 5 s and retries), then the reply goes out through `/cgi-bin/message/custom/send`. Retried deliveries are answered once. |
+| Send image | Uploaded with `/cgi-bin/media/upload?type=image` (temporary media), then sent by `media_id`, before the text. |
+| Inbound media | Pictures are read from `PicUrl` (or `/cgi-bin/media/get`); voice uses WeChat's own transcription when 语音识别 is on. |
+
+Limits to know: Official Accounts only have one-to-one chats; WeChat delivers customer service messages only within
+48 hours of the person's last message (so scheduled messages to quiet chats are refused); and there is no history API.
 
 ## Envelope for every channel
 
@@ -73,7 +90,7 @@ first; the voice follows and a failure only logs.
 | Discord | Audio attachment (Ogg/Opus) under the message it answers |
 | Slack | mp3 in the thread; needs the `files:write` scope (reinstall the app after adding it) |
 | Website widget | Plays once, with a 🔊 button to replay |
-| LINE, QQ guild channels | Text only for now (LINE needs m4a audio from a public URL) |
+| LINE, QQ guild channels, WeChat | Text only for now (LINE needs m4a audio from a public URL) |
 
 ## Scheduled messages
 

@@ -247,6 +247,7 @@ const PLATFORM = {
   slack: { icon: "💼", name: "Slack" },
   qq: { icon: "🐧", name: "QQ" },
   line: { icon: "💬", name: "LINE" },
+  wechat: { icon: "🟢", name: "WeChat" },
   web: { icon: "🌐", name: "Website" },
 };
 const pname = (p) => (p === "web" ? t("Website") : PLATFORM[p].name);
@@ -810,6 +811,23 @@ const CHANNEL_HELP = (b) => ({
       t("For groups: <b>Settings → Account settings</b> → allow the account to join groups and multi-person chats. Then add the account as a friend in the LINE app, or invite it into a group."),
     ],
   },
+  wechat: {
+    needsPublicHttps: true,
+    fields: [
+      ["appId", "AppID", t("Official Accounts Platform → Settings and Development → Basic Configuration")],
+      ["appSecret", "AppSecret", t("Same page. Reset it there if you never saved it.")],
+      ["token", "Token", t("The Token you type under Server Configuration (3 to 32 letters or digits)")],
+      ["encodingAESKey", "EncodingAESKey", t("Server Configuration → EncodingAESKey. Leave empty for plain-text mode."), { optional: true }],
+    ],
+    steps: [
+      t('You need a <b>verified Service Account</b> (认证服务号) on the <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">WeChat Official Accounts Platform</a>. Mochi uses only the official API: subscription accounts and personal WeChat accounts can\'t send the bot\'s replies.'),
+      t("<b>Settings and Development → Basic Configuration</b> (设置与开发 → 基本配置): copy the <b>AppID</b>, reset and copy the <b>AppSecret</b>, and add this server's public IP to the <b>IP whitelist</b> (IP白名单). WeChat refuses access tokens from other IPs."),
+      t("Pick a <b>Token</b> (3 to 32 letters or digits) and generate an <b>EncodingAESKey</b> in Server Configuration (服务器配置), but don't submit yet. Choose <b>safe mode</b> (安全模式) to encrypt messages."),
+      t("Paste the AppID, AppSecret, Token and EncodingAESKey below and connect. Mochi must be connected before WeChat checks the URL."),
+      t("Back in Server Configuration: set the <b>URL</b> to <code>{url}</code>, submit, then <b>Enable</b> (启用) it. It must be public HTTPS on port 443 or 80.", { url: `${ov.publicUrl}/webhook/wechat/${b.id}` }),
+      t("Replies go out as customer service messages. WeChat delivers them only to people who wrote to the account in the last 48 hours, so scheduled messages to older chats are refused."),
+    ],
+  },
   qq: {
     fields: [["appId", "AppID", t("q.qq.com → your bot → 开发管理 (Development)")], ["appSecret", "AppSecret", t("Same page. Generate it if you haven't yet.")]],
     steps: [
@@ -893,7 +911,7 @@ function openChannelModal(b, platform) {
   if (!c) return;
   const h = CHANNEL_HELP(b)[platform];
   const P = PLATFORM[platform];
-  const linkLabel = { discord: t("Invite to a server ↗"), telegram: t("Open in Telegram ↗"), slack: t("Open workspace ↗"), qq: t("Open QQ Bot console ↗") }[platform];
+  const linkLabel = { discord: t("Invite to a server ↗"), telegram: t("Open in Telegram ↗"), slack: t("Open workspace ↗"), qq: t("Open QQ Bot console ↗"), wechat: t("Open WeChat Official Accounts Platform ↗") }[platform];
   const live = c.identity?.link
     ? `<section class="chm-sec">
          <div class="actions left"><a class="btn primary small" href="${esc(c.identity.link)}" target="_blank" rel="noopener">${linkLabel}</a></div>
@@ -909,7 +927,7 @@ function openChannelModal(b, platform) {
       <pre class="snippet" data-manifest>${esc(h.manifest)}</pre>
       <div class="actions left"><button type="button" class="btn ghost small" data-copy-manifest>${t("Copy manifest")}</button></div>` : ""}
     <form class="bind-form" data-bind>
-      ${h.fields.map(([k, label, hint]) => `<label>${label}<small>${hint}</small><input name="${k}" type="${k === "appId" ? "text" : "password"}" autocomplete="off" spellcheck="false" required /></label>`).join("")}
+      ${h.fields.map(([k, label, hint, opt]) => `<label>${label}<small>${hint}</small><input name="${k}" type="${k === "appId" ? "text" : "password"}" autocomplete="off" spellcheck="false" ${opt?.optional ? "" : "required"} /></label>`).join("")}
       <div class="actions"><button class="btn primary">${t("Connect {platform}", { platform: P.name })}</button></div>
       <p class="error small" data-err></p>
     </form>`;

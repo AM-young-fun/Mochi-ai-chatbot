@@ -386,6 +386,15 @@ test("QQ webhook: 503 when the bot exists but QQ isn't connected, 404 for unknow
   assert.equal((await post("no-such-bot")).status, 404);
 });
 
+test("WeChat callback: says success while WeChat isn't connected, 503 for the URL check, 404 for unknown bots", async () => {
+  const post = (id: string) => fetch(`${base}/webhook/wechat/${id}?signature=x&timestamp=1&nonce=1`, { method: "POST", headers: { "content-type": "text/xml" }, body: "<xml></xml>" });
+  const r = await post("mochi");
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "success");
+  assert.equal((await post("no-such-bot")).status, 404);
+  assert.equal((await fetch(`${base}/webhook/wechat/mochi?echostr=abc`)).status, 503);
+});
+
 test("voice: widget reply carries an mp3 data URL; dashboard preview returns audio or a clear error", async () => {
   const auth = H;
   const noModel = await fetch(`${base}/api/admin/bots/mochi/voice-preview`, { method: "POST", headers: auth, body: JSON.stringify({ voice: { model: "" } }) });

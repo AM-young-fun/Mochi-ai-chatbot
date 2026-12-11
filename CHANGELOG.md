@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **WeChat (微信公众号)** as a channel, through the official Official Account platform only: AppID/AppSecret access token (cached, refreshed on expiry), signed callback at `/webhook/wechat/<botId>` with safe-mode (AES) decryption, replies and pictures through the customer service message API. Needs a verified Service Account and a public HTTPS address.
 - **Honest channel errors:** a token check that can't reach Telegram, Discord, Slack or QQ (DNS, TLS, timeout, firewall, proxy page) now says so, instead of "rejected this token". Only a real 401/404 from the platform counts as a wrong token.
 - **Proxy support:** set `HTTPS_PROXY` (e.g. Clash's `http://127.0.0.1:7890`) and Mochi's outbound HTTP, including Telegram polling, goes through it.
 

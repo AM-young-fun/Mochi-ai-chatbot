@@ -149,6 +149,43 @@ export function createServer(d: ServerDeps) {
     }
   });
 
+  // WeChat Official Account (公众平台 → 设置与开发 → 基本配置 → 服务器配置). GET is the URL check (echo echostr),
+  // POST carries messages. Both are signed in the query string; the body is XML, kept raw for safe-mode decryption.
+  const wechatQuery = (q: Record<string, unknown>): Record<string, string> =>
+    Object.fromEntries(Object.entries(q).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  app.get("/webhook/wechat/:botId", async (req, res) => {
+    const botId = String(req.params.botId);
+    try {
+      const echo = await d.channels.verifyWebhook(botId, "wechat", wechatQuery(req.query));
+      if (echo === false) {
+        if (d.bots.get(botId)) return res.status(503).type("text/plain").send("WeChat isn't connected for this bot yet: connect it in the Mochi dashboard, then submit again");
+        return res.status(404).type("text/plain").send("no bot with this id");
+      }
+      res.type("text/plain").send(echo);
+    } catch (err) {
+      res.status(401).type("text/plain").send((err as Error).message);
+    }
+  });
+  app.post("/webhook/wechat/:botId", express.raw({ type: "*/*", limit: "1mb" }), async (req, res) => {
+    const botId = String(req.params.botId);
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
+    try {
+      const handled = await d.channels.handleWebhook(botId, "wechat", raw, undefined, undefined, wechatQuery(req.query));
+      if (!handled) {
+        // Answer "success" anyway, so WeChat doesn't show the person "该公众号暂时无法提供服务" while the bot is paused.
+        if (d.bots.get(botId)) {
+          console.warn(`[wechat:${botId}] message received, but WeChat isn't connected or is paused for this bot; ignored`);
+          return res.type("text/plain").send("success");
+        }
+        return res.status(404).type("text/plain").send("no bot with this id");
+      }
+      res.type("text/plain").send(String(handled.body ?? "success"));
+    } catch (err) {
+      const badSig = /signature/i.test((err as Error).message);
+      res.status(badSig ? 401 : 400).type("text/plain").send((err as Error).message);
+    }
+  });
+
   // A bot's backup carries its knowledge base, which can be bigger than an ordinary request.
   app.use("/api/admin/bots/:id/restore", express.json({ limit: "100mb" }));
   app.use(express.json({ limit: "25mb" }));
