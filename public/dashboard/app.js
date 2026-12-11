@@ -247,9 +247,10 @@ const PLATFORM = {
   slack: { icon: "💼", name: "Slack" },
   qq: { icon: "🐧", name: "QQ" },
   line: { icon: "💬", name: "LINE" },
+  custom: { icon: "🔌", name: "Custom channel" },
   web: { icon: "🌐", name: "Website" },
 };
-const pname = (p) => (p === "web" ? t("Website") : PLATFORM[p].name);
+const pname = (p) => (p === "web" ? t("Website") : p === "custom" ? t("Custom channel") : PLATFORM[p].name);
 
 async function viewBots() {
   await refreshOverview();
@@ -810,6 +811,21 @@ const CHANNEL_HELP = (b) => ({
       t("For groups: <b>Settings → Account settings</b> → allow the account to join groups and multi-person chats. Then add the account as a friend in the LINE app, or invite it into a group."),
     ],
   },
+  custom: {
+    fields: [
+      ["name", t("Name"), t("Shown in this dashboard, e.g. My support bridge."), { optional: true, text: true }],
+      ["sendMessageUri", t("Send message URI"), t("Mochi posts each reply here as signed JSON."), { text: true }],
+      ["sendImageUri", t("Send image URI"), t("Optional. Mochi posts pictures here (base64). Leave empty to send text only."), { optional: true, text: true }],
+      ["loginUri", t("Login URI"), t("Optional. Called when the channel starts; a token it returns is sent as Authorization: Bearer."), { optional: true, text: true }],
+      ["secret", t("Shared secret"), t("At least 16 characters, e.g. from openssl rand -hex 32. Your bridge uses the same one to sign and check requests.")],
+    ],
+    steps: [
+      t("Connect Mochi to a chat system you run yourself. Your bridge talks to that system; Mochi and the bridge talk over a small signed webhook protocol, described in <a href=\"https://github.com/AM-young-fun/Mochi-ai-chatbot/blob/main/docs/custom-channel.md\" target=\"_blank\" rel=\"noopener\">docs/custom-channel.md</a>."),
+      t("Pick a shared secret. Every request in both directions carries <code>X-Mochi-Timestamp</code> and <code>X-Mochi-Signature: sha256=HMAC(secret, timestamp.body)</code>."),
+      t("Give Mochi your bridge's <b>send message URI</b> (required), and optionally a <b>send image URI</b> and a <b>login URI</b>, then connect. With a login URI, Mochi logs in right away and checks the answer."),
+      t("Point your bridge at this bot's callback URI: <code>{url}</code>. Post each incoming message there as <code>{\"type\":\"message\",\"id\",\"chat\",\"sender\",\"text\"}</code>. Mochi answers 202 and sends the reply to your send message URI, or returns it at once when the message asks for <code>\"replyMode\":\"sync\"</code>.", { url: `${ov.publicUrl}/webhook/custom/${b.id}` }),
+    ],
+  },
   qq: {
     fields: [["appId", "AppID", t("q.qq.com → your bot → 开发管理 (Development)")], ["appSecret", "AppSecret", t("Same page. Generate it if you haven't yet.")]],
     steps: [
@@ -909,7 +925,7 @@ function openChannelModal(b, platform) {
       <pre class="snippet" data-manifest>${esc(h.manifest)}</pre>
       <div class="actions left"><button type="button" class="btn ghost small" data-copy-manifest>${t("Copy manifest")}</button></div>` : ""}
     <form class="bind-form" data-bind>
-      ${h.fields.map(([k, label, hint]) => `<label>${label}<small>${hint}</small><input name="${k}" type="${k === "appId" ? "text" : "password"}" autocomplete="off" spellcheck="false" required /></label>`).join("")}
+      ${h.fields.map(([k, label, hint, opt]) => `<label>${label}<small>${hint}</small><input name="${k}" type="${k === "appId" || opt?.text ? "text" : "password"}" autocomplete="off" spellcheck="false" ${opt?.optional ? "" : "required"} /></label>`).join("")}
       <div class="actions"><button class="btn primary">${t("Connect {platform}", { platform: P.name })}</button></div>
       <p class="error small" data-err></p>
     </form>`;

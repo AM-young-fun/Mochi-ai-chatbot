@@ -32,9 +32,10 @@ test("channel setup help renders for every platform", () => {
   });
   vm.runInContext(`${slice("SLACK_MANIFEST")}\n${slice("CHANNEL_HELP")}\nthis.help = CHANNEL_HELP({ id: "mochi" });`, ctx);
   const help = (ctx as any).help;
-  for (const p of ["discord", "telegram", "slack", "line", "qq"]) {
+  for (const p of ["discord", "telegram", "slack", "line", "qq", "custom"]) {
     assert.ok(help[p]?.steps?.length, `${p}: no steps`);
     assert.ok(help[p].fields.length, `${p}: no fields`);
   }
   assert.ok(help.line.steps.some((s: string) => s.includes("https://mochi.example.com/webhook/line/mochi")), "LINE webhook URL");
+  assert.ok(help.custom.steps.some((s: string) => s.includes("https://mochi.example.com/webhook/custom/mochi")), "custom callback URI");
 });

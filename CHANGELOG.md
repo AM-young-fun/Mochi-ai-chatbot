@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Custom channel:** connect a bot to any chat system through your own bridge. You set a send message URI (plus optional send image and login URIs) and a shared secret; Mochi gives you a callback URI. Every request both ways is HMAC-signed JSON, with async or sync replies. Protocol: [docs/custom-channel.md](docs/custom-channel.md).
 - **Honest channel errors:** a token check that can't reach Telegram, Discord, Slack or QQ (DNS, TLS, timeout, firewall, proxy page) now says so, instead of "rejected this token". Only a real 401/404 from the platform counts as a wrong token.
 - **Proxy support:** set `HTTPS_PROXY` (e.g. Clash's `http://127.0.0.1:7890`) and Mochi's outbound HTTP, including Telegram polling, goes through it.
 

@@ -155,6 +155,11 @@ export class Brain {
   private readonly followUps = new Map<string, { left: number; until: number; chance: number; people: Set<string> }>();
   constructor(private readonly d: BrainDeps) {}
 
+  /** The server's public address ("" when unknown), e.g. for callback URLs a channel reports to its bridge. */
+  get publicUrl(): string {
+    return this.d.publicUrl ?? "";
+  }
+
   /** Wired by the server once channels exist (the manager needs the brain, so this is late). */
   setHistoryProvider(provider: HistoryProvider): void {
     this.d.history = provider;

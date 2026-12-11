@@ -149,6 +149,31 @@ export function createServer(d: ServerDeps) {
     }
   });
 
+  // Custom channel callback (docs/custom-channel.md): the owner's bridge posts signed JSON here. Raw body, because
+  // the HMAC covers the exact bytes. Async messages get 202 and the reply goes to the bridge's send URI.
+  app.post("/webhook/custom/:botId", express.raw({ type: "*/*", limit: "12mb" }), async (req, res) => {
+    const botId = String(req.params.botId);
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
+    try {
+      const handled = await d.channels.handleWebhook(
+        botId,
+        "custom",
+        raw,
+        req.headers["x-mochi-signature"] as string | undefined,
+        req.headers["x-mochi-timestamp"] as string | undefined,
+      );
+      if (!handled) {
+        if (d.bots.get(botId)) return res.status(503).json({ ok: false, error: "the custom channel isn't connected or is paused for this bot" });
+        return res.status(404).json({ ok: false, error: "no bot with this id" });
+      }
+      const body = (handled.body ?? { ok: true }) as Record<string, unknown>;
+      res.status(body.accepted ? 202 : 200).json(body);
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 500;
+      res.status(status).json({ ok: false, error: (err as Error).message });
+    }
+  });
+
   // A bot's backup carries its knowledge base, which can be bigger than an ordinary request.
   app.use("/api/admin/bots/:id/restore", express.json({ limit: "100mb" }));
   app.use(express.json({ limit: "25mb" }));

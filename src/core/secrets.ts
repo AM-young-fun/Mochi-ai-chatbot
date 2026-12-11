@@ -7,6 +7,8 @@ export interface ChannelCreds {
   qq?: { appId: string; appSecret: string };
   /** LINE Messaging API: channel access token + channel secret (for webhook signatures). */
   line?: { channelAccessToken: string; channelSecret: string };
+  /** Custom channel: the owner's own bridge, over the signed webhook protocol in docs/custom-channel.md. */
+  custom?: { name?: string; loginUri?: string; sendMessageUri: string; sendImageUri?: string; secret: string };
 }
 export type ChannelPlatform = keyof ChannelCreds;
 

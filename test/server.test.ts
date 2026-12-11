@@ -386,6 +386,12 @@ test("QQ webhook: 503 when the bot exists but QQ isn't connected, 404 for unknow
   assert.equal((await post("no-such-bot")).status, 404);
 });
 
+test("custom channel callback: 503 when the bot exists but the channel isn't connected, 404 for unknown bots", async () => {
+  const post = (id: string) => fetch(`${base}/webhook/custom/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"type":"ping"}' });
+  assert.equal((await post("mochi")).status, 503);
+  assert.equal((await post("no-such-bot")).status, 404);
+});
+
 test("voice: widget reply carries an mp3 data URL; dashboard preview returns audio or a clear error", async () => {
   const auth = H;
   const noModel = await fetch(`${base}/api/admin/bots/mochi/voice-preview`, { method: "POST", headers: auth, body: JSON.stringify({ voice: { model: "" } }) });
