@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "botId": "mochi",
+  "type": "image",
+  "chat": {
+    "id": "group-42",
+    "kind": "group",
+    "userId": "u-ana"
+  },
+  "image": {
+    "name": "sample.png",
+    "mimeType": "image/png",
+    "data": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mP4v+0gSYhhVMOohuGrAQApm3Yfxgud2AAAAABJRU5ErkJggg==",
+    "url": "https://mochi.example.com/files/sample.png"
+  },
+  "replyTo": "msg-1002"
+}

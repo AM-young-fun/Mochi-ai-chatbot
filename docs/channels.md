@@ -80,6 +80,7 @@ first; the voice follows and a failure only logs.
 | Discord | Audio attachment (Ogg/Opus) under the message it answers |
 | Slack | mp3 in the thread; needs the `files:write` scope (reinstall the app after adding it) |
 | Website widget | Plays once, with a 🔊 button to replay |
+| Custom channel | mp3 posted to the send audio URI, after the text (see [custom-channel.md](custom-channel.md)) |
 | LINE, QQ guild channels | Text only for now (LINE needs m4a audio from a public URL) |
 
 ## Scheduled messages

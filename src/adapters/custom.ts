@@ -9,22 +9,43 @@ import { fetchAsDataUrl, sniffImageMime } from "./util.ts";
  * Custom channel: connect Mochi to any chat backend you run yourself, over a small signed webhook protocol
  * (version 1, documented in docs/custom-channel.md).
  *
- * The owner gives Mochi up to three URIs on their bridge (login, send message, send image) and a shared
+ * The owner gives Mochi URIs on their bridge (login, send message, send image / audio / video) and a shared
  * secret. Mochi gives the bridge one callback URI, POST /webhook/custom/<botId>, where it delivers what
  * people write. Every request, in both directions, is JSON signed with HMAC-SHA256 over "<timestamp>.<body>".
  *
  *   Mochi → bridge   login           { type: "login", ... }        → { ok, token?, expiresIn?, account? }
  *   Mochi → bridge   send message    { type: "message", chat, text, replyTo? }
  *   Mochi → bridge   send image      { type: "image", chat, image: { name, mimeType, data, url? }, replyTo? }
- *   bridge → Mochi   callback        { type: "message", id, chat, sender, text?, images?, ... }
+ *   Mochi → bridge   send audio      { type: "audio", chat, audio: { name, mimeType, data, voice }, replyTo? }
+ *   Mochi → bridge   send video      { type: "video", chat, video: { name, mimeType, data, url? }, replyTo? }
+ *   bridge → Mochi   callback        { type: "message", id, chat, sender, text?, images?, audio?, video?, ... }
  *                                    { type: "ping" }
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Signed requests older (or newer) than this are refused, so a captured one can't be replayed later. */
 const MAX_SKEW_MS = 5 * 60_000;
 const MAX_IMAGES_IN = 4;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_MEDIA_IN = 4;
+
+/** A file in the protocol: inline base64, or a URL. Same shape for images, audio and video, both ways. */
+export interface CustomMedia {
+  url?: string;
+  data?: string;
+  mimeType?: string;
+  name?: string;
+  durationMs?: number;
+}
+
+/** A file Mochi sends: from disk (a tarot card) or from memory (a voice reply). */
+export interface OutgoingMedia {
+  name: string;
+  mimeType: string;
+  file?: string;
+  data?: Buffer;
+  url?: string;
+}
 
 export interface CustomChannelConfig {
   /** Display name for the dashboard, e.g. "My WeCom bridge". */
@@ -35,6 +56,10 @@ export interface CustomChannelConfig {
   sendMessageUri: string;
   /** Optional. Where Mochi posts pictures. Without it, pictures are left out of replies. */
   sendImageUri?: string;
+  /** Optional. Where Mochi posts audio (voice replies, mp3). Without it, voice replies are skipped. */
+  sendAudioUri?: string;
+  /** Optional. Where Mochi posts video. */
+  sendVideoUri?: string;
   /** Shared secret (at least 16 characters) both sides use to sign their requests. */
   secret: string;
 }
@@ -43,12 +68,21 @@ export interface CustomChannelConfig {
 export interface CustomInbound {
   type: "message" | "ping";
   /** Unique id of the message on the bridge's platform; Mochi answers each id once and echoes it as replyTo. */
-  id?: string;
-  chat?: { id: string; kind?: "dm" | "group"; name?: string };
-  sender?: { id: string; name?: string };
+  id?: string | number;
+  chat?: { id: string | number; kind?: "dm" | "group"; name?: string };
+  /** `id` must be the person, stable across messages (not the chat). `name` is what the bot calls them. */
+  sender?: { id: string | number; name?: string };
+  /** People @-mentioned in the text. `isSelf` marks the bot itself. Mochi swaps "@<id>" in the text for "@<name>". */
+  mentions?: { id: string | number; name?: string; isSelf?: boolean }[];
+  /** The message this one replies to (a quote), so the model knows who is answering whom. */
+  quote?: { id?: string | number; senderId?: string | number; senderName?: string; text?: string; isSelf?: boolean };
   text?: string;
   /** Pictures as a public https URL, or inline as base64 with a mimeType. */
-  images?: { url?: string; data?: string; mimeType?: string }[];
+  images?: CustomMedia[];
+  /** Voice notes or audio files. Mochi has no speech-to-text, so pass the bridge's own `transcript` to have it read. */
+  audio?: (CustomMedia & { transcript?: string })[];
+  /** Video clips. The model can't watch them: it is told a video arrived, with its `caption` if given. */
+  video?: (CustomMedia & { caption?: string })[];
   /** The bot was @-mentioned or replied to. Defaults to true in a dm and false in a group. */
   mentionsBot?: boolean;
   /** The message is aimed at someone else (it mentions or replies to another person). */
@@ -86,6 +120,8 @@ export class CustomAdapter extends ChannelAdapter {
   private tokenExpires = 0;
   private loginInFlight: Promise<void> | null = null;
   private readonly seen = new Map<string, number>();
+  /** Per group: display name → the person id that uses it, so two people with one name stay two people. */
+  private readonly namesInRoom = new Map<string, Map<string, string>>();
   /** Async replies still being worked on, for tests and shutdown. */
   private readonly inFlight = new Set<Promise<void>>();
 
@@ -190,7 +226,7 @@ export class CustomAdapter extends ChannelAdapter {
     if (p?.type !== "message") throw new CustomChannelError(400, `unknown type "${String(p?.type)}" (expected "message" or "ping")`);
     if (!p.id || !p.chat?.id || !p.sender?.id) throw new CustomChannelError(400, "a message needs id, chat.id and sender.id");
 
-    const key = `${p.chat.id}:${p.id}`;
+    const key = `${String(p.chat.id)}:${String(p.id)}`;
     if (this.seen.has(key)) return { ok: true, duplicate: true };
     this.seen.set(key, Date.now());
     if (this.seen.size > 2000) this.seen.delete(this.seen.keys().next().value!);
@@ -203,7 +239,16 @@ export class CustomAdapter extends ChannelAdapter {
     const work = this.brain
       .handle(incoming)
       .then(async (answer) => {
-        if (answer) await this.replyTo(incoming, answer.text, answer.images);
+        if (!answer) return;
+        await this.replyTo(incoming, answer.text, answer.images);
+        // The text goes first; the voice follows, and a failure there only logs (same as every other channel).
+        if (answer.speak && this.config.sendAudioUri) {
+          const voice = await this.voiceOf(answer).catch((err) => {
+            console.error(`[custom:${this.botId}] voice failed: ${(err as Error).message}`);
+            return null;
+          });
+          if (voice) await this.sendAudio(this.chatOf(incoming), voice, incoming.ref, true);
+        }
       })
       .catch((err) => console.error(`[custom:${this.botId}] reply to ${p.id} failed: ${(err as Error).message}`))
       .finally(() => this.inFlight.delete(work));
@@ -215,8 +260,54 @@ export class CustomAdapter extends ChannelAdapter {
     while (this.inFlight.size) await Promise.all([...this.inFlight]);
   }
 
+  /**
+   * The name the model sees for this person. Group members are told apart only by these names in the chat
+   * transcript, so: no name falls back to the full id (not a suffix that can collide), and a second person
+   * using a name someone else in the group already has gets their id appended.
+   */
+  private displayName(roomId: string, userId: string, raw: unknown, isDirect: boolean): string {
+    const base = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || (userId.length > 24 ? `user …${userId.slice(-12)}` : `user ${userId}`);
+    if (isDirect) return base;
+    let names = this.namesInRoom.get(roomId);
+    if (!names) {
+      names = new Map();
+      this.namesInRoom.set(roomId, names);
+      if (this.namesInRoom.size > 500) this.namesInRoom.delete(this.namesInRoom.keys().next().value!);
+    }
+    const key = base.toLowerCase();
+    const owner = names.get(key);
+    if (!owner) {
+      names.set(key, userId);
+      return base;
+    }
+    return owner === userId ? base : `${base} (#${userId.slice(-6)})`;
+  }
+
   private async toIncoming(p: CustomInbound): Promise<IncomingMessage> {
     const isDirect = p.chat!.kind !== "group";
+    // Bridges often send numeric ids; Mochi keys memory and history by string.
+    const roomId = String(p.chat!.id);
+    const userId = String(p.sender!.id);
+    if (!isDirect && userId === roomId)
+      console.warn(`[custom:${this.botId}] sender.id equals chat.id in group ${roomId}: everyone in it will look like one person. Send the member's own id as sender.id.`);
+    const userName = this.displayName(roomId, userId, p.sender!.name, isDirect);
+
+    // Mentions: who is addressed, and readable "@Name" instead of raw ids in the text.
+    let text = String(p.text ?? "");
+    const mentions = (Array.isArray(p.mentions) ? p.mentions : []).filter((m) => m && m.id != null).slice(0, 50);
+    for (const m of mentions) {
+      const name = m.isSelf ? "" : String(m.name ?? "").trim();
+      if (name) text = text.split(`@${String(m.id)}`).join(`@${name}`);
+    }
+    const tagsBot = mentions.some((m) => m.isSelf === true);
+    const tagsOthers = mentions.some((m) => m.isSelf !== true);
+    const quote = p.quote && typeof p.quote === "object" ? p.quote : undefined;
+    const quoteIsBot = quote?.isSelf === true;
+    const quoteLine = quote
+      ? `[replying to ${quoteIsBot ? "you" : String(quote.senderName ?? "").trim() || (quote.senderId != null ? `user ${String(quote.senderId)}` : "an earlier message")}` +
+        `${quote.text ? `: "${String(quote.text).replace(/\s+/g, " ").trim().slice(0, 200)}"` : ""}]`
+      : "";
+
     const images: ImageInput[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
@@ -224,20 +315,29 @@ export class CustomAdapter extends ChannelAdapter {
       if (got) images.push(got);
       else notes.push("[sent an image, but it could not be read]");
     }
+    for (const a of (Array.isArray(p.audio) ? p.audio : []).slice(0, MAX_MEDIA_IN)) {
+      const transcript = String(a?.transcript ?? "").trim();
+      notes.push(transcript ? `[voice message] ${transcript}` : `[sent a voice message${describeMedia(a)}]`);
+    }
+    for (const v of (Array.isArray(p.video) ? p.video : []).slice(0, MAX_MEDIA_IN)) {
+      const caption = String(v?.caption ?? "").trim();
+      notes.push(`[sent a video${describeMedia(v)}]${caption ? ` ${caption}` : ""}`);
+    }
     return {
       botId: this.botId,
       platform: "custom",
-      roomId: p.chat!.id,
+      roomId,
       roomName: p.chat!.name,
-      userId: p.sender!.id,
-      userName: p.sender!.name || `user ${p.sender!.id.slice(-4)}`,
-      text: [String(p.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
+      userId,
+      userName,
+      text: [quoteLine, text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       isDirect,
-      mentionsBot: p.mentionsBot ?? isDirect,
-      addressesOthers: p.addressesOthers,
+      // The bridge's own flags win; otherwise work it out from mentions and the quote.
+      mentionsBot: p.mentionsBot ?? (isDirect || tagsBot || quoteIsBot),
+      addressesOthers: p.addressesOthers ?? (!tagsBot && !quoteIsBot && (tagsOthers || (quote != null && quote.senderId != null))),
       timestamp: Number(p.timestamp) || Date.now(),
-      ref: p.id,
+      ref: String(p.id),
     };
   }
 
@@ -256,7 +356,21 @@ export class CustomAdapter extends ChannelAdapter {
   private async inlineReply(answer: BotReply) {
     const images = [];
     for (const img of answer.images ?? []) images.push(await this.imagePayload(img));
-    return { text: answer.text, images };
+    const audio = [];
+    if (answer.speak) {
+      const voice = await this.voiceOf(answer).catch((err) => {
+        console.error(`[custom:${this.botId}] voice failed: ${(err as Error).message}`);
+        return null;
+      });
+      if (voice) audio.push({ ...(await mediaPayload(voice)), voice: true });
+    }
+    return { text: answer.text, images, audio };
+  }
+
+  /** Voice replies are mp3: the format every platform and browser can play. */
+  private async voiceOf(answer: BotReply): Promise<OutgoingMedia | null> {
+    if (!answer.speak) return null;
+    return { name: "voice.mp3", mimeType: "audio/mpeg", data: await answer.speak("mp3") };
   }
 
   // ── outbound ──
@@ -266,8 +380,26 @@ export class CustomAdapter extends ChannelAdapter {
     return { name: img.name, mimeType: sniffImageMime(data) ?? "image/jpeg", data: data.toString("base64"), ...(img.url ? { url: img.url } : {}) };
   }
 
-  private chatOf(msg: IncomingMessage) {
+  private chatOf(msg: IncomingMessage): CustomChat {
     return { id: msg.roomId, kind: msg.isDirect ? "dm" : "group", userId: msg.userId };
+  }
+
+  private static chatFor(target: ChatTarget): CustomChat {
+    return { id: target.id, kind: target.kind, userId: target.userId };
+  }
+
+  /** Post audio to the send audio URI. `voice` marks a spoken reply, so a bridge can send it as a voice note. */
+  async sendAudio(to: ChatTarget, audio: OutgoingMedia, replyTo?: string, voice = false): Promise<void> {
+    if (!this.config.sendAudioUri) throw new Error("no send audio URI is set for this custom channel");
+    const chat = CustomAdapter.chatFor(to);
+    await this.post(this.config.sendAudioUri, { type: "audio", chat, audio: { ...(await mediaPayload(audio)), voice }, replyTo });
+  }
+
+  /** Post a video to the send video URI. */
+  async sendVideo(to: ChatTarget, video: OutgoingMedia, replyTo?: string): Promise<void> {
+    if (!this.config.sendVideoUri) throw new Error("no send video URI is set for this custom channel");
+    const chat = CustomAdapter.chatFor(to);
+    await this.post(this.config.sendVideoUri, { type: "video", chat, video: await mediaPayload(video), replyTo });
   }
 
   async replyTo(msg: IncomingMessage, text: string, images: ReplyImage[] = []): Promise<void> {
@@ -285,7 +417,7 @@ export class CustomAdapter extends ChannelAdapter {
 
   async sendTo(target: ChatTarget, text: string): Promise<void> {
     this.require("send");
-    await this.post(this.config.sendMessageUri, { type: "message", chat: { id: target.id, kind: target.kind, userId: target.userId }, text });
+    await this.post(this.config.sendMessageUri, { type: "message", chat: CustomAdapter.chatFor(target), text });
   }
 
   async fetchHistory(_target: ChatTarget, _limit: number): Promise<HistoryMessage[]> {
@@ -301,4 +433,22 @@ export class CustomAdapter extends ChannelAdapter {
   status() {
     return { running: this.running, detail: this.detail };
   }
+}
+
+interface CustomChat {
+  id: string;
+  kind: "dm" | "group";
+  userId?: string;
+}
+
+/** The wire form of a file Mochi sends: base64 data, plus the URL when there is a public one. */
+async function mediaPayload(m: OutgoingMedia) {
+  const data = m.data ?? (m.file ? await fs.readFile(m.file) : Buffer.alloc(0));
+  return { name: m.name, mimeType: m.mimeType, data: data.toString("base64"), ...(m.url ? { url: m.url } : {}) };
+}
+
+/** " (audio/ogg, 12s)" for the note the model sees; empty when the bridge said nothing about the file. */
+function describeMedia(m: CustomMedia | undefined): string {
+  const parts = [m?.mimeType ? String(m.mimeType).slice(0, 40) : "", Number(m?.durationMs) > 0 ? `${Math.round(Number(m!.durationMs) / 1000)}s` : ""].filter(Boolean);
+  return parts.length ? ` (${parts.join(", ")})` : "";
 }

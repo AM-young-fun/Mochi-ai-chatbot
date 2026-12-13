@@ -433,7 +433,7 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
       try {
         u = new URL(v);
       } catch {
-        throw new Error(`${k} must be a full URL, like https://bridge.example.com/mochi/${k === "loginUri" ? "login" : k === "sendImageUri" ? "image" : "message"}.`);
+        throw new Error(`${k} must be a full URL, like https://bridge.example.com/mochi/${{ loginUri: "login", sendImageUri: "image", sendAudioUri: "audio", sendVideoUri: "video" }[k] ?? "message"}.`);
       }
       if (!/^https?:$/.test(u.protocol)) throw new Error(`${k} must start with https:// (or http:// for a bridge on this machine or network).`);
       return u.toString();
@@ -442,12 +442,16 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
     const name = s("name").slice(0, 60);
     const loginUri = uri("loginUri", false);
     const sendImageUri = uri("sendImageUri", false);
+    const sendAudioUri = uri("sendAudioUri", false);
+    const sendVideoUri = uri("sendVideoUri", false);
     return {
       custom: {
         ...(name ? { name } : {}),
         ...(loginUri ? { loginUri } : {}),
         sendMessageUri: uri("sendMessageUri", true)!,
         ...(sendImageUri ? { sendImageUri } : {}),
+        ...(sendAudioUri ? { sendAudioUri } : {}),
+        ...(sendVideoUri ? { sendVideoUri } : {}),
         secret: s("secret"),
       },
     };

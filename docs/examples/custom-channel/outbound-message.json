@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "botId": "mochi",
+  "type": "message",
+  "chat": {
+    "id": "group-42",
+    "kind": "group",
+    "userId": "u-ana"
+  },
+  "text": "It's a soft pink square 🌸",
+  "replyTo": "msg-1002"
+}
