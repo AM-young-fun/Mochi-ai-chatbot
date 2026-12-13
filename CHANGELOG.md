@@ -7,6 +7,10 @@
 - **Honest channel errors:** a token check that can't reach Telegram, Discord, Slack or QQ (DNS, TLS, timeout, firewall, proxy page) now says so, instead of "rejected this token". Only a real 401/404 from the platform counts as a wrong token.
 - **Proxy support:** set `HTTPS_PROXY` (e.g. Clash's `http://127.0.0.1:7890`) and Mochi's outbound HTTP, including Telegram polling, goes through it.
 
+## 0.2.2
+
+- **`npm run clean:rooms`:** removes the chat rooms that earlier versions stored as people (a group showing up in the People list and sharing one memory). Dry run by default; `-- --apply` deletes. Rooms and their summaries are untouched.
+
 ## 0.2.1
 
 - **A room is not a person:** when a bridge can only send the room as the sender (some platforms do not expose the member), Mochi no longer stores the room in the people list and no longer shares one memory across the group; the tarot draw falls back to the display name so two members do not get the same card.

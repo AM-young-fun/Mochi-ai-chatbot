@@ -1,6 +1,6 @@
 {
   "name": "mochi-ai-chatbot",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Build your own AI chatbots for Discord, Telegram, Slack and the web, powered by Flatkey. Multiple bots, personas, knowledge base, memory, search, vision and a cost-control dashboard.",
   "type": "module",
   "license": "MIT",
