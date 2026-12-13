@@ -1,0 +1,20 @@
+{
+  "type": "message",
+  "id": "msg-1003",
+  "chat": {
+    "id": "group-42",
+    "kind": "group",
+    "name": "Mochi fans"
+  },
+  "sender": {
+    "id": "u-ben",
+    "name": "Ben"
+  },
+  "text": "look at my cat",
+  "images": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Cat03.jpg",
+      "mimeType": "image/jpeg"
+    }
+  ]
+}

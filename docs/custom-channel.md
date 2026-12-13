@@ -25,6 +25,9 @@ In the dashboard: **a bot → Channels → 🔌 Custom channel**. You give Mochi
 Mochi gives you the **callback URI**, `https://<your-mochi>/webhook/custom/<botId>`, shown in the setup steps.
 One custom channel per bot. Make another bot for a second bridge.
 
+Sample payloads, including inline and URL pictures and what Mochi sends back, are in
+[examples/custom-channel](examples/custom-channel/), along with a mock bridge you can run locally.
+
 ## Signing (both directions)
 
 Every request carries two headers:
@@ -152,6 +155,8 @@ features that make video can use it without a protocol change.
   "chat": { "id": "room-7", "kind": "group", "name": "Support team" },
   "sender": { "id": "u-1", "name": "Ana" },
   "text": "@Mochi how do refunds work?",
+  "mentions": [{ "id": "mochi-bot", "isSelf": true }],
+  "quote": { "id": "msg-120", "senderId": "u-2", "senderName": "Ben", "text": "I was charged twice" },
   "images": [{ "url": "https://cdn.example.com/a.png" }, { "data": "<base64>", "mimeType": "image/png" }],
   "audio": [{ "url": "https://cdn.example.com/n.ogg", "mimeType": "audio/ogg", "durationMs": 4200, "transcript": "how do refunds work?" }],
   "video": [{ "url": "https://cdn.example.com/c.mp4", "mimeType": "video/mp4", "caption": "the error I get" }],
@@ -164,16 +169,19 @@ features that make video can use it without a protocol change.
 
 | Field | Required | Meaning |
 | --- | :-: | --- |
-| `id` | ✅ | Unique per chat. A repeated `id` is answered once (`{"ok":true,"duplicate":true}`), so retries are safe |
+| `id` | ✅ | Unique per chat (string or number). A repeated `id` is answered once (`{"ok":true,"duplicate":true}`), so retries are safe |
 | `chat.id` | ✅ | Conversation id. Memory, history and schedules are kept per chat |
 | `chat.kind` | | `"dm"` (default) or `"group"` |
-| `sender.id` | ✅ | Person id. `sender.name` is what the bot calls them |
+| `sender.id` | ✅ | The **person's** own id, the same in every chat and every message (string or number). Never the group's id: memory, follow-ups and "who said what" all hang on it |
+| `sender.name` | | What the bot calls them. In groups, send each member's name. Without one the bot sees `user <id>`. If two people in a group use the same name, the second gets their id appended, e.g. `Alex (#222222)` |
+| `mentions` | | People @-mentioned in the text: `[{ "id", "name", "isSelf" }]`, where `isSelf: true` is the bot. Mochi swaps `@<id>` in the text for `@<name>`, and works out whether the bot or someone else is being addressed |
+| `quote` | | The message this one replies to: `{ "id", "senderId", "senderName", "text", "isSelf" }`. The model sees `[replying to Ben: "…"]`. A quote of the bot (`isSelf`) counts as addressing it |
 | `text` | | The message text |
 | `images` | | Up to 4. A public `http(s)` URL, or inline base64 `data`. Mochi checks the bytes are really an image (max 8 MB). The vision model sees them |
 | `audio` | | Up to 4 voice notes or audio files. Mochi has no speech-to-text, so it reads the `transcript` you pass (from your platform or your own STT). Without one, the model is told a voice message arrived |
 | `video` | | Up to 4 clips. The model can't watch video, so it is told a video arrived, with its `caption` |
-| `mentionsBot` | | The bot was @-mentioned or replied to. Defaults to `true` in a dm and `false` in a group. In groups the bot always answers a mention, and otherwise follows the bot's group settings |
-| `addressesOthers` | | The message is aimed at someone else, so the bot stays out of it |
+| `mentionsBot` | | The bot was @-mentioned or replied to. If you leave it out, Mochi uses `mentions` / `quote`: `true` in a dm, or when the bot is mentioned or quoted. In groups the bot always answers a mention, and otherwise follows the bot's group settings |
+| `addressesOthers` | | The message is aimed at someone else, so the bot stays out of it. If you leave it out, Mochi uses `mentions` / `quote`: someone other than the bot is mentioned or quoted |
 | `replyMode` | | `"async"` (default) or `"sync"`, see below |
 
 **Async (default):** Mochi answers `202 {"ok":true,"accepted":true}` at once, then sends the reply (if the bot has
@@ -258,7 +266,8 @@ received through the callback. There is no typing indicator and there are no thr
 
 ## Changes
 
-* **v2:** audio and video, both ways (`audio` / `video` in callbacks, plus send audio and send video URIs), and the
+* **v2:** `mentions` and `quote` on callbacks; numeric ids accepted; group members with the same name kept apart.
+  Audio and video, both ways (`audio` / `video` in callbacks, plus send audio and send video URIs), and the
   shared file shape. Version 1 bridges keep working unchanged: they don't send the new fields and don't need the new
   URIs.
 * **v1:** first version: login, send message, send image, callback, ping.

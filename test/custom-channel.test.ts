@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { CustomAdapter, signCustom, type CustomChannelConfig } from "../src/adapters/custom.ts";
 import { CAPABILITY_MATRIX, createChannelAdapter } from "../src/channels/factory.ts";
@@ -248,4 +249,76 @@ test("sendVideo posts the shared file shape to the video URI, and needs the URI"
   });
   const none = new CustomAdapter("mochi", config({ sendVideoUri: undefined }), brain(), b.http);
   await assert.rejects(() => none.sendVideo({ kind: "dm", id: "x" }, { name: "a.mp4", mimeType: "video/mp4", data: Buffer.from("a") }), /send video URI/);
+});
+
+test("group members: numeric ids, readable mentions, quotes, and two people with one name stay apart", async () => {
+  const seen: any[] = [];
+  const adapter = new CustomAdapter("mochi", config(), brain(null, seen), bridge().http);
+  // Numeric ids (common from bridges) are kept as strings, never crash.
+  await adapter.handleWebhook(
+    ...signed({
+      type: "message",
+      id: 10045,
+      chat: { id: 889900, kind: "group", name: "Weekend hikers" },
+      sender: { id: 1001, name: "Ana" },
+      text: "@2002 are you coming saturday?",
+      mentions: [{ id: 2002, name: "Ben" }],
+      quote: { id: 10031, senderId: 2002, senderName: "Ben", text: "anyone up for a hike?" },
+    }),
+  );
+  await adapter.drain();
+  const ana = seen[0];
+  assert.equal(ana.roomId, "889900");
+  assert.equal(ana.userId, "1001");
+  assert.equal(ana.ref, "10045");
+  assert.equal(ana.text, '[replying to Ben: "anyone up for a hike?"]\n@Ben are you coming saturday?');
+  assert.equal(ana.addressesOthers, true, "talking to Ben, not the bot");
+  assert.equal(ana.mentionsBot, false);
+
+  // Mentioning the bot (isSelf) or quoting the bot means it is addressed.
+  await adapter.handleWebhook(...signed(message({ id: "m-self", chat: { id: "g", kind: "group" }, mentionsBot: undefined, text: "@mochi-bot hi", mentions: [{ id: "mochi-bot", isSelf: true }] })));
+  await adapter.handleWebhook(...signed(message({ id: "m-quote", chat: { id: "g", kind: "group" }, mentionsBot: undefined, text: "really?", quote: { isSelf: true, text: "it rains" } })));
+  await adapter.drain();
+  assert.equal(seen[1].mentionsBot, true);
+  assert.equal(seen[1].addressesOthers, false);
+  assert.equal(seen[2].mentionsBot, true);
+  assert.match(seen[2].text, /^\[replying to you: "it rains"\]/);
+
+  // Two different people named "Alex" in one group get told apart; the same person keeps a stable name.
+  const alex = (id: string, n: string) => signed(message({ id: n, chat: { id: "g2", kind: "group" }, sender: { id, name: "Alex" } }));
+  await adapter.handleWebhook(...alex("alex-one-111111", "a1"));
+  await adapter.handleWebhook(...alex("alex-two-222222", "a2"));
+  await adapter.handleWebhook(...alex("alex-one-111111", "a3"));
+  await adapter.drain();
+  assert.deepEqual(seen.slice(3).map((m) => m.userName), ["Alex", "Alex (#222222)", "Alex"]);
+
+  // No name: the full id, not a 4-character tail two people can share.
+  await adapter.handleWebhook(...signed(message({ id: "n1", chat: { id: "g3", kind: "group" }, sender: { id: "wxid_aaaa1234" } })));
+  await adapter.handleWebhook(...signed(message({ id: "n2", chat: { id: "g3", kind: "group" }, sender: { id: "wxid_bbbb1234" } })));
+  await adapter.drain();
+  assert.deepEqual(seen.slice(6).map((m) => m.userName), ["user wxid_aaaa1234", "user wxid_bbbb1234"]);
+});
+
+const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "docs", "examples", "custom-channel");
+const example = (name: string) => JSON.parse(fs.readFileSync(path.join(EXAMPLES, name), "utf8"));
+
+test("the sample payloads in docs/examples are accepted, and the outbound ones are exactly what Mochi sends", async () => {
+  const seen: any[] = [];
+  const adapter = new CustomAdapter("mochi", config(), brain(null, seen), bridge().http);
+  await adapter.handleWebhook(...signed(example("inbound-image-base64.json")));
+  await adapter.handleWebhook(...signed(example("inbound-group-message.json")));
+  await adapter.drain();
+  assert.match(seen[0].images[0].url, /^data:image\/png;base64,/, "the sample picture is a real PNG");
+  assert.equal(seen[0].mentionsBot, true);
+  assert.match(seen[1].text, /@Ben are you coming/);
+
+  const b = bridge();
+  const replier = new CustomAdapter("mochi", config(), brain(), b.http);
+  await replier.replyTo(
+    { botId: "mochi", platform: "custom", roomId: "group-42", userId: "u-ana", userName: "Ana", text: "", images: [], isDirect: false, mentionsBot: true, ref: "msg-1002" },
+    "It's a soft pink square 🌸",
+    [{ file: path.join(EXAMPLES, "sample.png"), url: "https://mochi.example.com/files/sample.png", name: "sample.png" }],
+  );
+  assert.deepEqual(b.calls[0].body, example("outbound-image.json"));
+  assert.deepEqual(b.calls[1].body, example("outbound-message.json"));
 });

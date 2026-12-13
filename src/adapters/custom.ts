@@ -68,9 +68,14 @@ export interface CustomChannelConfig {
 export interface CustomInbound {
   type: "message" | "ping";
   /** Unique id of the message on the bridge's platform; Mochi answers each id once and echoes it as replyTo. */
-  id?: string;
-  chat?: { id: string; kind?: "dm" | "group"; name?: string };
-  sender?: { id: string; name?: string };
+  id?: string | number;
+  chat?: { id: string | number; kind?: "dm" | "group"; name?: string };
+  /** `id` must be the person, stable across messages (not the chat). `name` is what the bot calls them. */
+  sender?: { id: string | number; name?: string };
+  /** People @-mentioned in the text. `isSelf` marks the bot itself. Mochi swaps "@<id>" in the text for "@<name>". */
+  mentions?: { id: string | number; name?: string; isSelf?: boolean }[];
+  /** The message this one replies to (a quote), so the model knows who is answering whom. */
+  quote?: { id?: string | number; senderId?: string | number; senderName?: string; text?: string; isSelf?: boolean };
   text?: string;
   /** Pictures as a public https URL, or inline as base64 with a mimeType. */
   images?: CustomMedia[];
@@ -115,6 +120,8 @@ export class CustomAdapter extends ChannelAdapter {
   private tokenExpires = 0;
   private loginInFlight: Promise<void> | null = null;
   private readonly seen = new Map<string, number>();
+  /** Per group: display name → the person id that uses it, so two people with one name stay two people. */
+  private readonly namesInRoom = new Map<string, Map<string, string>>();
   /** Async replies still being worked on, for tests and shutdown. */
   private readonly inFlight = new Set<Promise<void>>();
 
@@ -219,7 +226,7 @@ export class CustomAdapter extends ChannelAdapter {
     if (p?.type !== "message") throw new CustomChannelError(400, `unknown type "${String(p?.type)}" (expected "message" or "ping")`);
     if (!p.id || !p.chat?.id || !p.sender?.id) throw new CustomChannelError(400, "a message needs id, chat.id and sender.id");
 
-    const key = `${p.chat.id}:${p.id}`;
+    const key = `${String(p.chat.id)}:${String(p.id)}`;
     if (this.seen.has(key)) return { ok: true, duplicate: true };
     this.seen.set(key, Date.now());
     if (this.seen.size > 2000) this.seen.delete(this.seen.keys().next().value!);
@@ -253,8 +260,54 @@ export class CustomAdapter extends ChannelAdapter {
     while (this.inFlight.size) await Promise.all([...this.inFlight]);
   }
 
+  /**
+   * The name the model sees for this person. Group members are told apart only by these names in the chat
+   * transcript, so: no name falls back to the full id (not a suffix that can collide), and a second person
+   * using a name someone else in the group already has gets their id appended.
+   */
+  private displayName(roomId: string, userId: string, raw: unknown, isDirect: boolean): string {
+    const base = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || (userId.length > 24 ? `user …${userId.slice(-12)}` : `user ${userId}`);
+    if (isDirect) return base;
+    let names = this.namesInRoom.get(roomId);
+    if (!names) {
+      names = new Map();
+      this.namesInRoom.set(roomId, names);
+      if (this.namesInRoom.size > 500) this.namesInRoom.delete(this.namesInRoom.keys().next().value!);
+    }
+    const key = base.toLowerCase();
+    const owner = names.get(key);
+    if (!owner) {
+      names.set(key, userId);
+      return base;
+    }
+    return owner === userId ? base : `${base} (#${userId.slice(-6)})`;
+  }
+
   private async toIncoming(p: CustomInbound): Promise<IncomingMessage> {
     const isDirect = p.chat!.kind !== "group";
+    // Bridges often send numeric ids; Mochi keys memory and history by string.
+    const roomId = String(p.chat!.id);
+    const userId = String(p.sender!.id);
+    if (!isDirect && userId === roomId)
+      console.warn(`[custom:${this.botId}] sender.id equals chat.id in group ${roomId}: everyone in it will look like one person. Send the member's own id as sender.id.`);
+    const userName = this.displayName(roomId, userId, p.sender!.name, isDirect);
+
+    // Mentions: who is addressed, and readable "@Name" instead of raw ids in the text.
+    let text = String(p.text ?? "");
+    const mentions = (Array.isArray(p.mentions) ? p.mentions : []).filter((m) => m && m.id != null).slice(0, 50);
+    for (const m of mentions) {
+      const name = m.isSelf ? "" : String(m.name ?? "").trim();
+      if (name) text = text.split(`@${String(m.id)}`).join(`@${name}`);
+    }
+    const tagsBot = mentions.some((m) => m.isSelf === true);
+    const tagsOthers = mentions.some((m) => m.isSelf !== true);
+    const quote = p.quote && typeof p.quote === "object" ? p.quote : undefined;
+    const quoteIsBot = quote?.isSelf === true;
+    const quoteLine = quote
+      ? `[replying to ${quoteIsBot ? "you" : String(quote.senderName ?? "").trim() || (quote.senderId != null ? `user ${String(quote.senderId)}` : "an earlier message")}` +
+        `${quote.text ? `: "${String(quote.text).replace(/\s+/g, " ").trim().slice(0, 200)}"` : ""}]`
+      : "";
+
     const images: ImageInput[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
@@ -273,17 +326,18 @@ export class CustomAdapter extends ChannelAdapter {
     return {
       botId: this.botId,
       platform: "custom",
-      roomId: p.chat!.id,
+      roomId,
       roomName: p.chat!.name,
-      userId: p.sender!.id,
-      userName: p.sender!.name || `user ${p.sender!.id.slice(-4)}`,
-      text: [String(p.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
+      userId,
+      userName,
+      text: [quoteLine, text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       isDirect,
-      mentionsBot: p.mentionsBot ?? isDirect,
-      addressesOthers: p.addressesOthers,
+      // The bridge's own flags win; otherwise work it out from mentions and the quote.
+      mentionsBot: p.mentionsBot ?? (isDirect || tagsBot || quoteIsBot),
+      addressesOthers: p.addressesOthers ?? (!tagsBot && !quoteIsBot && (tagsOthers || (quote != null && quote.senderId != null))),
       timestamp: Number(p.timestamp) || Date.now(),
-      ref: p.id,
+      ref: String(p.id),
     };
   }
 

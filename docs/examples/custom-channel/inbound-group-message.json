@@ -1,0 +1,30 @@
+{
+  "type": "message",
+  "id": 10045,
+  "chat": {
+    "id": 889900,
+    "kind": "group",
+    "name": "Weekend hikers"
+  },
+  "sender": {
+    "id": 1001,
+    "name": "Ana"
+  },
+  "text": "@2002 are you coming saturday? @mochi-bot what's the weather?",
+  "mentions": [
+    {
+      "id": 2002,
+      "name": "Ben"
+    },
+    {
+      "id": "mochi-bot",
+      "isSelf": true
+    }
+  ],
+  "quote": {
+    "id": 10031,
+    "senderId": 2002,
+    "senderName": "Ben",
+    "text": "anyone up for a hike?"
+  }
+}

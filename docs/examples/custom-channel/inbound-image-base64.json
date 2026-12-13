@@ -1,0 +1,27 @@
+{
+  "type": "message",
+  "id": "msg-1002",
+  "chat": {
+    "id": "group-42",
+    "kind": "group",
+    "name": "Mochi fans"
+  },
+  "sender": {
+    "id": "u-ana",
+    "name": "Ana"
+  },
+  "text": "@Mochi what colour is this?",
+  "mentions": [
+    {
+      "id": "mochi-bot",
+      "isSelf": true
+    }
+  ],
+  "images": [
+    {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mP4v+0gSYhhVMOohuGrAQApm3Yfxgud2AAAAABJRU5ErkJggg==",
+      "mimeType": "image/png",
+      "name": "sample.png"
+    }
+  ]
+}
