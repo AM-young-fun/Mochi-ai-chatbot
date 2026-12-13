@@ -187,7 +187,11 @@ export class Brain {
     // History is read BEFORE storing the new message so it isn't duplicated in the prompt.
     const history = await store.recentMessages(bot.id, msg.platform, msg.roomId, bot.limits.historyMessages);
 
-    await store.touchPerson(bot.id, msg.platform, msg.userId, msg.userName, ts);
+    // A bridge that cannot name the member sends the room id as the sender. That
+    // is not a person: storing it puts the group itself in the people list and
+    // makes every member look like one speaker.
+    const roomAsSender = !msg.isDirect && msg.userId === msg.roomId;
+    if (!roomAsSender) await store.touchPerson(bot.id, msg.platform, msg.userId, msg.userName, ts);
     await store.addMessage({
       botId: bot.id,
       platform: msg.platform,
@@ -706,6 +710,11 @@ export class Brain {
     }
     const wanted = typeof args.for === "string" ? args.for.replace(/^@/, "").trim().slice(0, 60) : "";
     let who = { id: msg.userId, name: msg.userName };
+    if (who.id === msg.roomId && !msg.isDirect) {
+      // No member identity: fall back to the display name so two people in the
+      // same room do not share one "card of the day".
+      who = { ...who, id: `name:${msg.userName.toLowerCase()}` };
+    }
     if (wanted && wanted.toLowerCase() !== msg.userName.toLowerCase() && !/^(me|myself|我|自分)$/i.test(wanted)) {
       // Someone else in this chat: match a name the bot has seen here, so their card is the same whoever asks.
       const people = msg.platform === "web" ? [] : await this.d.store.roomParticipants(bot.id, msg.platform, msg.roomId, 50);
