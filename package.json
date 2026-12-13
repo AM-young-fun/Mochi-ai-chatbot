@@ -13,7 +13,8 @@
     "db": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts",
     "mock": "tsx test/mock-flatkey.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --disable-warning=ExperimentalWarning --import tsx --test test/*.test.ts"
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test test/*.test.ts",
+    "clean:rooms": "node --disable-warning=ExperimentalWarning --import tsx scripts/clean-room-people.ts"
   },
   "keywords": [
     "ai",
