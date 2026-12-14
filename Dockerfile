@@ -17,7 +17,7 @@ FROM node:22-alpine
 
 # tini forwards SIGTERM and reaps zombies, so the app's shutdown handler runs on pod stop.
 # su-exec lets the entrypoint drop from root to "node" after fixing volume ownership.
-RUN apk add --no-cache tini su-exec
+RUN apk add --no-cache tini su-exec ffmpeg
 
 WORKDIR /app
 

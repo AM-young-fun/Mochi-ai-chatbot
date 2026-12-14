@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.1
+
+- **Video, without a video model:** a clip in a chat is turned into a few stills with ffmpeg and those stills go to the bot's ordinary vision model (the Docker image now ships ffmpeg). No provider has to accept video; without ffmpeg the bot still gets the caption and the note that a video arrived. The custom channel already carries `video` entries; it now forwards the bytes to the brain too.
+
 ## 0.4.0
 
 - **MCP server (`POST /mcp`):** Codex and Claude Code can now list bots, read a chat's recent messages and send a message as a bot. Streamable HTTP, bearer token via `MOCHI_MCP_TOKEN`. Setup: [docs/mcp.md](docs/mcp.md).

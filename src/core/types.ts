@@ -17,6 +17,8 @@ export interface IncomingMessage {
   userName: string;
   text: string;
   images: ImageInput[];
+  /** Video clips (data: URLs). The brain turns them into stills for the vision model. */
+  videos?: string[];
   isDirect: boolean;
   /** The bot was @mentioned or the message replies to the bot. */
   mentionsBot: boolean;

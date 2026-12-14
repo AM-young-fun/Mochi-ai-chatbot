@@ -27,6 +27,7 @@ export const PROTOCOL_VERSION = 2;
 const MAX_SKEW_MS = 5 * 60_000;
 const MAX_IMAGES_IN = 4;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
 const MAX_MEDIA_IN = 4;
 
 /** A file in the protocol: inline base64, or a URL. Same shape for images, audio and video, both ways. */
@@ -309,6 +310,7 @@ export class CustomAdapter extends ChannelAdapter {
       : "";
 
     const images: ImageInput[] = [];
+    const videos: string[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
       const got = await this.readImage(img);
@@ -322,6 +324,10 @@ export class CustomAdapter extends ChannelAdapter {
     for (const v of (Array.isArray(p.video) ? p.video : []).slice(0, MAX_MEDIA_IN)) {
       const caption = String(v?.caption ?? "").trim();
       notes.push(`[sent a video${describeMedia(v)}]${caption ? ` ${caption}` : ""}`);
+      // Keep the clip itself when it is small enough: the brain pulls stills out
+      // of it with ffmpeg and shows those to a normal vision model.
+      const got = await this.readVideo(v);
+      if (got) videos.push(got);
     }
     return {
       botId: this.botId,
@@ -332,6 +338,7 @@ export class CustomAdapter extends ChannelAdapter {
       userName,
       text: [quoteLine, text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
+      videos,
       isDirect,
       // The bridge's own flags win; otherwise work it out from mentions and the quote.
       mentionsBot: p.mentionsBot ?? (isDirect || tagsBot || quoteIsBot),
@@ -342,6 +349,20 @@ export class CustomAdapter extends ChannelAdapter {
   }
 
   /** Inline base64 is checked by its magic bytes; URLs go through the shared downloader (no private hosts). */
+  /** A clip as a data: URL, if it is small enough to carry through the brain. */
+  private async readVideo(v: { url?: string; data?: string }): Promise<string | null> {
+    if (v?.data) {
+      const buf = Buffer.from(String(v.data), "base64");
+      if (!buf.length || buf.length > MAX_VIDEO_BYTES) return null;
+      return `data:video/mp4;base64,${buf.toString("base64")}`;
+    }
+    if (v?.url) {
+      const got = await fetchAsDataUrl(String(v.url), {}, { via: `custom:${this.botId}` }).catch(() => null);
+      if (got && got.url.length <= MAX_VIDEO_BYTES * 2) return got.url;
+    }
+    return null;
+  }
+
   private async readImage(img: { url?: string; data?: string; mimeType?: string }): Promise<ImageInput | null> {
     if (img?.data) {
       const buf = Buffer.from(String(img.data), "base64");

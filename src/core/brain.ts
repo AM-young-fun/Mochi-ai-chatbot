@@ -1,4 +1,5 @@
 import { speakableText, wantsVoice } from "./voice.ts";
+import { videoFrames } from "./video.ts";
 import { chatTimezone } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
 /** Each follow-up answer multiplies the chance of the next one by this. */
@@ -535,6 +536,20 @@ export class Brain {
     const usedDocs = new Map<number, string>();
     for (const h of kbHits) usedDocs.set(h.docId, h.title);
 
+    // A video is not something a text model can watch. ffmpeg pulls stills out
+    // of it and those go to the ordinary vision model, so no provider has to
+    // accept video for this to work.
+    let videoNote = "";
+    if (msg.videos?.length && bot.features.vision) {
+      const reading = await videoFrames(msg.videos[0], 4);
+      if (reading.frames.length) {
+        msg.images.push(...reading.frames.map((url) => ({ url })));
+        const length = reading.seconds ? `${Math.round(reading.seconds)}s` : "a short clip";
+        videoNote =
+          `\n\n## Video\nThe user sent a video (${length}); ${reading.frames.length} stills from it, in time order, are attached. ` +
+          `Answer from the stills and say you looked at frames if it matters - never claim to have watched the moving video.`;
+      }
+    }
     const useVision = bot.features.vision && msg.images.length > 0;
     const model = useVision ? bot.models.vision : bot.models.chat;
     const feature = useVision ? "vision" : "chat";
@@ -555,7 +570,7 @@ export class Brain {
         `If the talk is between other people, private, an argument, someone venting, or simply not interesting enough to join, stay out of it: ` +
         `reply with exactly ${SKIP_LITERAL} and nothing else. Staying quiet is often the friendliest choice.`
       : "";
-    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote;
+    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote + videoNote;
     const messages: ChatMessage[] = [
       { role: "system", content: system },
       ...history.map((m) => toChatMessage(m, guard.prompt)),
