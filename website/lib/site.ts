@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CHARACTER_AI_PATH } from "./character-ai";
 import { TAROT_PATH } from "./tarot";
+import { TAROT_REVEAL_PATH } from "./tarot-reveal";
 import { CONTENT, LANGS, type Lang } from "./content";
 
 export { flatkeyKeyUrl } from "./links";
@@ -157,6 +158,13 @@ export const tarotUrl = () => SITE_URL + TAROT_PATH;
 
 export function tarotMetadata(title: string, description: string): Metadata {
   return englishPageMetadata(tarotUrl(), title, description);
+}
+
+/** English-only page the printed deck's QR code opens: read your cards from a photo. */
+export const tarotRevealUrl = () => SITE_URL + TAROT_REVEAL_PATH;
+
+export function tarotRevealMetadata(title: string, description: string): Metadata {
+  return englishPageMetadata(tarotRevealUrl(), title, description);
 }
 
 function englishPageMetadata(url: string, title: string, description: string): Metadata {

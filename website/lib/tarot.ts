@@ -70,6 +70,8 @@ export const TAROT = {
       "The Major Arcana and all four suits, each illustrated in pastel anime art with Mochi as the figure on the card, plus a reversed version of every card.",
     note:
       "The pictures ship with Mochi, so no image is generated while you chat. A reading costs the same as any other reply.",
+    printed: "Have the printed Mochi Tarot deck? Photograph the cards you drew and Mochi reads them.",
+    printedCta: "Read your cards",
   },
   groups: {
     h2: "Fun in groups, too",
