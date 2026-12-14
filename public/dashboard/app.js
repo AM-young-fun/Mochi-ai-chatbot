@@ -247,6 +247,7 @@ const PLATFORM = {
   slack: { icon: "💼", name: "Slack" },
   qq: { icon: "🐧", name: "QQ" },
   line: { icon: "💬", name: "LINE" },
+  whatsapp: { icon: "🟢", name: "WhatsApp" },
   custom: { icon: "🔌", name: "Custom channel" },
   web: { icon: "🌐", name: "Website" },
 };
@@ -809,6 +810,24 @@ const CHANNEL_HELP = (b) => ({
       t("Paste both values below and connect. Answers right after a message are free (reply token). Later messages use LINE's push API, which counts against your plan's monthly message allowance; on the free plan, push stops working once it runs out."),
       t("Back on the console's <b>Messaging API</b> tab: check <b>Use webhook</b> is on, then click <b>Verify</b> next to the webhook URL. It should say <b>Success</b>."),
       t("For groups: <b>Settings → Account settings</b> → allow the account to join groups and multi-person chats. Then add the account as a friend in the LINE app, or invite it into a group."),
+    ],
+  },
+  whatsapp: {
+    needsPublicHttps: true,
+    fields: [
+      ["accessToken", t("Permanent access token"), t("Meta Business Settings → Users → System users → Generate new token")],
+      ["phoneNumberId", t("Phone number ID"), t("Meta app → WhatsApp → API Setup (a long number, not the phone number)"), { text: true }],
+      ["appSecret", t("App secret"), t("Meta app → App settings → Basic → App secret")],
+      ["verifyToken", t("Verify token"), t("Any phrase you make up, at least 8 characters. You type the same one into Meta's webhook settings."), { text: true }],
+    ],
+    steps: [
+      t('At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> → <b>Create app</b> → use case <b>Connect with customers through WhatsApp</b>, and link it to your Meta business portfolio.'),
+      t("<b>WhatsApp → API Setup</b>: add the phone number the bot will use and verify it. It can't be a number that is still on the WhatsApp or WhatsApp Business app. Copy its <b>Phone number ID</b>."),
+      t('<b>Permanent token</b>: in <a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business Settings → System users</a>, add a system user, assign it your app and WhatsApp account, then <b>Generate new token</b> with <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>. (The token on the API Setup page expires after 24 hours.)'),
+      t("<b>App settings → Basic</b>: copy the <b>App secret</b>. Make up a verify token, paste all four values below and connect."),
+      t("<b>WhatsApp → Configuration → Webhook → Edit</b>: callback URL <code>{url}</code>, the same verify token, then <b>Verify and save</b>. Under <b>Webhook fields</b>, subscribe to <b>messages</b>.", { url: `${ov.publicUrl}/webhook/whatsapp/${b.id}` }),
+      t("WhatsApp lets the bot answer anyone who wrote in the last 24 hours. Scheduled messages to a chat that has been quiet longer are refused by WhatsApp. Conversations a customer starts are free; see Meta's pricing for the rest."),
+      t("Groups only work through Meta's Groups API: the business number creates the group and people join with its invite link. In a group the bot answers when someone replies to it or @-mentions its number."),
     ],
   },
   custom: {

@@ -47,6 +47,7 @@ test("the factory builds the right adapter for every chat platform", () => {
     { platform: "slack", botToken: "xoxb-1", appToken: "xapp-1" },
     { platform: "qq", appId: "102012345", appSecret: "secret1234" },
     { platform: "line", channelAccessToken: "x".repeat(120), channelSecret: "0123456789abcdef0123456789abcdef" },
+    { platform: "whatsapp", accessToken: "x".repeat(120), phoneNumberId: "123456789012345", appSecret: "0123456789abcdef0123456789abcdef", verifyToken: "mochi-verify" },
     { platform: "custom", sendMessageUri: "https://bridge.example.com/message", secret: "0123456789abcdef" },
   ];
   for (const creds of cases) {
@@ -59,7 +60,7 @@ test("the factory builds the right adapter for every chat platform", () => {
   }
   assert.equal(isChatPlatform("web"), false);
   assert.equal(isChatPlatform("discord"), true);
-  assert.deepEqual(CHAT_PLATFORMS.sort(), ["custom", "discord", "line", "qq", "slack", "telegram"]);
+  assert.deepEqual(CHAT_PLATFORMS.sort(), ["custom", "discord", "line", "qq", "slack", "telegram", "whatsapp"]);
 });
 
 test("history is only promised where the platform can actually deliver it", async () => {

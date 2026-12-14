@@ -5,9 +5,10 @@ import type { ChannelCreds, ChannelPlatform, SecretsStore } from "../core/secret
 import { ChannelAdapter, type ChatTarget, type HistoryMessage, type PlatformAdapter } from "../core/channel.ts";
 import { qqAccessToken } from "../adapters/qq.ts";
 import { CustomAdapter } from "../adapters/custom.ts";
+import { GRAPH_VERSION, type WhatsAppAdapter } from "../adapters/whatsapp.ts";
 import { createChannelAdapter, type AdapterCredentials } from "./factory.ts";
 
-export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line", "custom"];
+export const CHANNEL_PLATFORMS: ChannelPlatform[] = ["discord", "telegram", "slack", "qq", "line", "whatsapp", "custom"];
 
 /**
  * Discord permissions used when the app itself doesn't pin any: View Channel, Send Messages,
@@ -154,6 +155,16 @@ export class ChannelManager {
     return { body: body ?? undefined };
   }
 
+
+  /**
+   * Meta's webhook subscription check (GET with hub.mode / hub.verify_token / hub.challenge).
+   * false = WhatsApp isn't running for this bot; null = wrong token; otherwise the challenge to echo.
+   */
+  verifyWhatsAppSubscription(botId: string, query: Record<string, unknown>): false | string | null {
+    const adapter = this.running.get(`${botId}:whatsapp`) as WhatsAppAdapter | undefined;
+    if (!adapter) return false;
+    return adapter.verifySubscription(query);
+  }
 
   /** Ask the platform who we are and remember it (name + invite link) for the dashboard. */
   private async refreshIdentity(botId: string, platform: ChannelPlatform, creds: ChannelCreds): Promise<void> {
@@ -330,6 +341,24 @@ export class ChannelManager {
           }
           return { account: account || c.name || new URL(c.sendMessageUri).host };
         }
+        if (platform === "whatsapp") {
+          const c = creds.whatsapp!;
+          const info = await this.getJson(
+            `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(c.phoneNumberId)}?fields=display_phone_number,verified_name`,
+            { headers: { authorization: `Bearer ${c.accessToken}` } },
+          ).catch((err) => {
+            if (networkProblem(err) || err instanceof TypeError) throw err;
+            return null;
+          });
+          if (!info?.display_phone_number)
+            throw new KnownError(
+              "WhatsApp didn't accept this access token and phone number ID. Copy the phone number ID from WhatsApp → API Setup, and use a permanent system user token with whatsapp_business_messaging.",
+            );
+          return {
+            account: `${info.display_phone_number}${info.verified_name ? ` (${info.verified_name})` : ""}`,
+            link: `https://wa.me/${String(info.display_phone_number).replace(/\D/g, "")}`,
+          };
+        }
         if (platform === "line") {
           const info = await this.getJson("https://api.line.me/v2/bot/info", {
             headers: { authorization: `Bearer ${creds.line!.channelAccessToken}` },
@@ -425,6 +454,17 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
     if (secret.length < 16) throw new Error("The channel secret is on the same Messaging API page, under Channel secret.");
     return { line: { channelAccessToken: token, channelSecret: secret } };
   }
+  if (platform === "whatsapp") {
+    const accessToken = s("accessToken");
+    const phoneNumberId = s("phoneNumberId");
+    const appSecret = s("appSecret");
+    const verifyToken = s("verifyToken");
+    if (accessToken.length < 40) throw new Error("Paste the permanent access token from Meta Business Settings → System users → Generate new token (with whatsapp_business_messaging).");
+    if (!/^\d{6,}$/.test(phoneNumberId)) throw new Error("The phone number ID is a long number from WhatsApp → API Setup. It is not the phone number itself.");
+    if (!/^[0-9a-f]{32}$/i.test(appSecret)) throw new Error("The app secret is 32 letters and digits, from your Meta app → App settings → Basic → App secret.");
+    if (verifyToken.length < 8) throw new Error("Pick a verify token of at least 8 characters. You type the same one into Meta's webhook settings.");
+    return { whatsapp: { accessToken, phoneNumberId, appSecret, verifyToken } };
+  }
   if (platform === "custom") {
     const uri = (k: string, required: boolean) => {
       const v = s(k);
@@ -467,7 +507,7 @@ function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): 
 }
 
 function tokensOf(c: ChannelCreds): string[] {
-    return [c.discord?.token, c.telegram?.token, c.slack?.botToken, c.slack?.appToken, c.qq?.appId, c.line?.channelAccessToken].filter(
+    return [c.discord?.token, c.telegram?.token, c.slack?.botToken, c.slack?.appToken, c.qq?.appId, c.line?.channelAccessToken, c.whatsapp?.phoneNumberId].filter(
       (t): t is string => Boolean(t),
     );
 }
@@ -488,6 +528,7 @@ function toAdapterCredentials(p: ChannelPlatform, c: ChannelCreds): AdapterCrede
   if (p === "qq" && c.qq) return { platform: "qq", appId: c.qq.appId, appSecret: c.qq.appSecret };
   if (p === "line" && c.line)
     return { platform: "line", channelAccessToken: c.line.channelAccessToken, channelSecret: c.line.channelSecret };
+  if (p === "whatsapp" && c.whatsapp) return { platform: "whatsapp", ...c.whatsapp };
   if (p === "custom" && c.custom) return { platform: "custom", ...c.custom };
   return undefined;
 }

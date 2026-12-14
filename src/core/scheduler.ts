@@ -57,6 +57,8 @@ const PLATFORM_LIMITS: Partial<Record<string, string>> = {
     "QQ only lets a bot send on its own if someone wrote in this chat within the 5 minutes before, or if the group owner " +
     "(or, in a private chat, the person) has allowed the bot to send messages by itself in QQ's settings. Otherwise QQ may block it.",
   line: "On LINE this counts toward the account's monthly message limit.",
+  whatsapp:
+    "WhatsApp only lets a bot send on its own within 24 hours of the last message from that chat; after that WhatsApp refuses it.",
 };
 
 /** A message that arrives later than this after its time is skipped, so a restart doesn't flood a chat with old reminders. */

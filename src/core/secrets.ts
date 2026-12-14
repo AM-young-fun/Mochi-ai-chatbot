@@ -7,6 +7,8 @@ export interface ChannelCreds {
   qq?: { appId: string; appSecret: string };
   /** LINE Messaging API: channel access token + channel secret (for webhook signatures). */
   line?: { channelAccessToken: string; channelSecret: string };
+  /** WhatsApp Cloud API: permanent access token, phone number ID, app secret (webhook signatures), webhook verify token. */
+  whatsapp?: { accessToken: string; phoneNumberId: string; appSecret: string; verifyToken: string };
   /** Custom channel: the owner's own bridge, over the signed webhook protocol in docs/custom-channel.md. */
   custom?: { name?: string; loginUri?: string; sendMessageUri: string; sendImageUri?: string; sendAudioUri?: string; sendVideoUri?: string; secret: string };
 }
@@ -111,6 +113,7 @@ export class SecretsStore {
       if (c.slack?.botToken === token || c.slack?.appToken === token) return { botId, platform: "slack" };
       if (c.qq?.appId === token) return { botId, platform: "qq" };
       if (c.line?.channelAccessToken === token) return { botId, platform: "line" };
+      if (c.whatsapp?.phoneNumberId === token) return { botId, platform: "whatsapp" };
     }
     return undefined;
   }

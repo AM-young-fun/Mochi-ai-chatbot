@@ -122,6 +122,39 @@ export function createServer(d: ServerDeps) {
     }
   });
 
+  // WhatsApp Cloud API (Meta). GET is the one-time subscription check when the owner saves the callback URL in the
+  // Meta app; POST carries messages signed with X-Hub-Signature-256 over the raw body. WhatsApp must be connected
+  // in the dashboard first: the verify token and app secret live there.
+  app.get("/webhook/whatsapp/:botId", (req, res) => {
+    const botId = String(req.params.botId);
+    const result = d.channels.verifyWhatsAppSubscription(botId, req.query as Record<string, unknown>);
+    if (result === false) {
+      if (d.bots.get(botId)) return res.status(503).type("text/plain").send("WhatsApp isn't connected for this bot yet: connect it in the Mochi dashboard, then verify again");
+      return res.status(404).type("text/plain").send("no bot with this id");
+    }
+    if (result === null) return res.status(403).type("text/plain").send("verify token doesn't match the one saved in Mochi");
+    res.type("text/plain").send(result);
+  });
+  app.post("/webhook/whatsapp/:botId", express.raw({ type: "*/*", limit: "3mb" }), async (req, res) => {
+    const botId = String(req.params.botId);
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
+    try {
+      const handled = await d.channels.handleWebhook(botId, "whatsapp", raw, req.headers["x-hub-signature-256"] as string | undefined);
+      if (!handled) {
+        if (d.bots.get(botId)) {
+          // 200 so Meta doesn't keep retrying (and eventually switch the webhook off) while the owner finishes setup.
+          console.warn(`[whatsapp:${botId}] webhook received, but WhatsApp isn't connected or is paused for this bot; ignored`);
+          return res.json({ ok: true, connected: false });
+        }
+        return res.status(404).json({ ok: false, error: "no bot with this id" });
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      const badSig = /signature/i.test((err as Error).message);
+      res.status(badSig ? 401 : 500).json({ ok: false, error: (err as Error).message });
+    }
+  });
+
   // QQ's HTTP callback (set on q.qq.com → 开发管理 → 回调配置). Same raw-body need: the Ed25519 signature
   // covers the exact bytes. The console's URL check (op 13) needs the AppSecret, so QQ must be connected first.
   app.post("/webhook/qq/:botId", express.raw({ type: "*/*", limit: "2mb" }), async (req, res) => {
