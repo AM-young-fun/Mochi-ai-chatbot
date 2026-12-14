@@ -460,3 +460,46 @@ h2 { font-size: clamp(28px, 3.6vw, 40px); margin: 0 0 10px; letter-spacing: -0.0
   .tarot-gallery { grid-template-columns: repeat(2, 1fr); }
   .tarot-gallery li:last-child { grid-column: 1 / -1; max-width: 50%; justify-self: center; }
 }
+
+/* /tarot/reveal: photo of the drawn cards in, a reading out */
+.reveal-hero { padding: 40px 0 64px; }
+.reveal-hero h1 { font-size: clamp(32px, 6vw, 52px); }
+.reveal-box { background: #fff; border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: 22px; margin-top: 24px; }
+.reveal-h { font-size: 18px; margin: 0 0 8px; text-align: left; }
+.reveal-tips { margin: 0 0 18px; padding-left: 20px; color: #4d4357; }
+.reveal-tips li { margin: 4px 0; }
+.reveal-pick { margin-top: 12px; }
+.reveal-pick button, .reveal-box button { cursor: pointer; font: inherit; }
+.reveal-photo { display: block; width: 100%; max-height: 360px; object-fit: contain; border-radius: 16px; background: var(--lilac-soft); margin-bottom: 18px; }
+.reveal-form fieldset { border: 0; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.reveal-form legend { font-weight: 750; margin-bottom: 10px; }
+.reveal-spread { display: block; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.reveal-spread.on { border-color: var(--pink); background: var(--pink-soft); }
+.reveal-spread input { position: absolute; opacity: 0; pointer-events: none; }
+.reveal-spread:focus-within { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.reveal-spread b { display: block; font-size: 15px; }
+.reveal-spread span { display: block; font-size: 13px; color: var(--muted); }
+.reveal-q { display: block; margin-bottom: 16px; }
+.reveal-q span { display: block; font-weight: 750; margin-bottom: 6px; }
+.reveal-q textarea { width: 100%; box-sizing: border-box; font: inherit; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; resize: vertical; }
+.reveal-q textarea:focus { outline: 2px solid var(--lilac); border-color: transparent; }
+.reveal-wait { display: flex; align-items: center; gap: 12px; justify-content: center; font-weight: 700; color: var(--pink-deep); margin: 8px 0; }
+.reveal-spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--pink-soft); border-top-color: var(--pink); animation: reveal-spin 0.9s linear infinite; }
+@keyframes reveal-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reveal-spinner { animation-duration: 3s; } }
+.reveal-result:focus { outline: none; }
+.reveal-result h2 { text-align: left; font-size: 24px; margin: 0 0 12px; }
+.reveal-cards { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.reveal-cards li { flex: 1 1 140px; background: linear-gradient(160deg, var(--pink-soft), var(--lilac-soft)); border-radius: 14px; padding: 10px 12px; text-align: center; }
+.reveal-cards small { display: block; font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pink-deep); }
+.reveal-cards b { display: block; font-size: 16px; }
+.reveal-cards span { font-size: 13px; color: var(--muted); }
+.reveal-reading p { margin: 0 0 12px; line-height: 1.65; }
+.reveal-error { font-weight: 700; color: var(--pink-deep); margin: 0 0 8px; }
+.reveal-fine { font-size: 13.5px; color: var(--muted); margin: 14px 0 0; }
+.reveal-more { text-align: center; }
+.reveal-more img { border-radius: 50%; }
+@media (max-width: 560px) {
+  .reveal-box { padding: 16px; border-radius: 18px; }
+  .reveal-form fieldset { grid-template-columns: 1fr; }
+}

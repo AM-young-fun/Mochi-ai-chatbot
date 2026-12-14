@@ -2,6 +2,7 @@ import Image from "next/image";
 import { GitHubIcon } from "./GitHubIcon";
 import { CHARACTER_AI_FOOTER, CHARACTER_AI_PATH } from "@/lib/character-ai";
 import { TAROT, TAROT_ANNOUNCE, TAROT_GALLERY, TAROT_PATH } from "@/lib/tarot";
+import { TAROT_REVEAL_PATH } from "@/lib/tarot-reveal";
 import { DEPLOY } from "@/lib/deploy";
 import { PRIVACY } from "@/lib/privacy";
 import { TERMS } from "@/lib/terms";
@@ -164,6 +165,10 @@ export function TarotPage() {
               ))}
             </ul>
             <p className="tarot-note">{T.deck.note}</p>
+            <p className="tarot-note">
+              {T.deck.printed}{" "}
+              <a href={TAROT_REVEAL_PATH} data-cta="tarot_deck_reveal">{T.deck.printedCta}</a>
+            </p>
           </div>
         </section>
 

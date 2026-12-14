@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { CONTENT, LANGS, type Lang } from "@/lib/content";
-import { SITE_URL, characterAiUrl, deployUrlFor, tarotUrl, privacyUrlFor, termsUrlFor, tutorialUrlFor, urlFor } from "@/lib/site";
+import { SITE_URL, characterAiUrl, deployUrlFor, tarotUrl, tarotRevealUrl, privacyUrlFor, termsUrlFor, tutorialUrlFor, urlFor } from "@/lib/site";
 import { tutorialFor } from "@/lib/video";
 import { BLOG_PATH, POSTS, postPath } from "@/lib/blog";
 
@@ -155,6 +155,16 @@ export function GET(): Response {
       lastmod ? `    <lastmod>${lastmod}</lastmod>` : null,
       "    <changefreq>monthly</changefreq>",
       "    <priority>0.8</priority>",
+      "  </url>",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    [
+      "  <url>",
+      `    <loc>${esc(tarotRevealUrl())}</loc>`,
+      lastmod ? `    <lastmod>${lastmod}</lastmod>` : null,
+      "    <changefreq>monthly</changefreq>",
+      "    <priority>0.6</priority>",
       "  </url>",
     ]
       .filter(Boolean)
