@@ -19,6 +19,9 @@ Rules:
 - Merge with the existing profiles: keep still-true facts, update changed ones, drop trivia.
 - Only include facts a person stated about themselves. No guesses about health, religion, politics, sexuality or other sensitive traits.
 - Only include people who appear in the new messages, and never the bot itself.
+- Attribute what was said: the room summary must name who said or did what ("Mei said the deploy is Thursday", "A and B disagreed about the price"). Never carry a claim or an opinion from one person onto another, and never merge two people's positions into one statement.
+- In each person's facts and interests, use only that user_id's own messages. If someone else talked about the topic, it is not that person's fact.
+- Two people can share a display name; user_id is the identity, name is only how to address them.
 - Write in the language the chat is in.`;
 
 /**
@@ -70,7 +73,7 @@ export class MemoryUpdater {
       })),
       new_messages: msgs.map((m) => ({
         user_id: m.isBot ? "BOT" : m.userId,
-        name: m.isBot ? s.persona.name : m.userName,
+        name: m.isBot ? s.persona.name : m.userName || m.userId,
         text: m.text.slice(0, 600) + (m.hasImage ? " [image]" : ""),
       })),
     };
