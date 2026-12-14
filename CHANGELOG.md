@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.3.0
+
+- **WhatsApp channel:** connect a bot to WhatsApp through Meta's official Cloud API from the dashboard (access token, phone number ID, app secret and a verify token). Webhook signatures are checked, replies follow WhatsApp's 24-hour window, and groups work through Meta's Groups API. Setup: [docs/channels.md](docs/channels.md#whatsapp-official-cloud-api).
 - **Custom channel protocol v2:** audio and video both ways. Optional send audio and send video URIs (voice replies go out as mp3), and `audio` (with `transcript`) and `video` (with `caption`) in callbacks. v1 bridges keep working.
 - **Custom channel:** connect a bot to any chat system through your own bridge. You set a send message URI (plus optional send image and login URIs) and a shared secret; Mochi gives you a callback URI. Every request both ways is HMAC-signed JSON, with async or sync replies. Protocol: [docs/custom-channel.md](docs/custom-channel.md).
 - **Honest channel errors:** a token check that can't reach Telegram, Discord, Slack or QQ (DNS, TLS, timeout, firewall, proxy page) now says so, instead of "rejected this token". Only a real 401/404 from the platform counts as a wrong token.
