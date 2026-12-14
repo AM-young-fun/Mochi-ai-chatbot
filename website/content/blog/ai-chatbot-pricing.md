@@ -2,7 +2,7 @@
 title: "AI Chatbot Pricing When You Host the Bot Yourself"
 description: "AI chatbot pricing is often a monthly plan. Here is what you actually pay with Mochi: model usage, optional hosting, and how to cap the bill."
 published: "2026-11-30"
-updated: "2026-11-30"
+updated: "2026-12-14"
 keywords: ["ai chatbot pricing","ai chatbot cost","how much does an ai chatbot cost","chatbot pricing"]
 ---
 
@@ -18,7 +18,7 @@ Most comparison pages group hosted chatbot bills into a few patterns:
 - A charge each time the bot starts a conversation, or each time it is treated as having resolved one.
 - A fee per human teammate, sometimes with AI usage billed on top.
 
-Those products are often website or helpdesk bots. Mochi is a bot you host, then connect to Discord, Telegram, Slack, QQ, LINE or a [website chatbot widget](/blog/chatbot-widget). It does not sell a Mochi monthly plan, message credits, or seats. It also does not replace a team inbox or a per-resolution helpdesk agent. If that is the product you need, a hosted support tool is a better match than this setup.
+Those products are often website or helpdesk bots. Mochi is a bot you host, then connect to Discord, Telegram, Slack, QQ, LINE, WhatsApp or a [website chatbot widget](/blog/chatbot-widget). It does not sell a Mochi monthly plan, message credits, or seats. It also does not replace a team inbox or a per-resolution helpdesk agent. If that is the product you need, a hosted support tool is a better match than this setup.
 
 ## What you pay for with Mochi
 
@@ -26,7 +26,7 @@ Three bills can show up. Only the first one is required to try it.
 
 1. **Model usage on Flatkey.** Every reply, and some optional extras, uses models through one [Flatkey]({{flatkey}}) key and one balance. Official models there are priced at least 20% below the model makers' official prices. Failed calls cost $0. New Flatkey accounts get $1 in free credit. Mochi does not take an OpenAI key you already have.
 2. **Hosting, if the bot should stay up.** You can run Mochi on your own computer with the [setup guide]({{guide}}). In that case there is no hosting bill, but the bot is only online while the computer is on. For a bot that should stay in a busy Discord server or on a website all day, [deploy it on a server]({{deploy}}). [Railway]({{railway}}) is one click. The host sets that price, not Mochi, so check the host before you assume a number.
-3. **The chat platform's own limits.** Some channels count messages against a plan you already have with that platform. The [LINE AI chatbot](/blog/line-ai-chatbot) post covers Official Account quotas. Discord, Telegram, Slack, QQ and a website widget have their own rules too. Those are not Flatkey charges.
+3. **The chat platform's own limits.** Some channels count messages against a plan you already have with that platform. The [LINE AI chatbot](/blog/line-ai-chatbot) post covers Official Account quotas. Discord, Telegram, Slack, QQ, WhatsApp and a website widget have their own rules too. Those are not Flatkey charges.
 
 Mochi itself stays free under the MIT license, including when you run more than one bot. Each bot can have its own persona, knowledge, channels, memory, models and daily budget.
 
@@ -65,7 +65,7 @@ A hosted chatbot plan is easier to start: you sign up, add a snippet or invite a
 
 Mochi asks you to host a process and to bind a Flatkey key. In return you are not buying a Mochi message pack. You pay for the model work you use, you can change models without changing products, and you can stop a bot at a daily token ceiling. Memory and knowledge stay on your server. To write a reply, Mochi still sends the conversation to the model through Flatkey, so this is not an offline, on-device chatbot and it is not a way to hide messages from every provider.
 
-If you mainly want a Character.AI style companion, the [self-hosted AI companion](/blog/own-your-ai-companion) post is the better starting point. If you want the same bot in a specific chat app, start from the [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [LINE](/blog/line-ai-chatbot) or [QQ](/blog/qq-ai-chatbot) setup posts, or the [website widget](/blog/chatbot-widget) post. LINE is the only Mochi channel that needs a public HTTPS webhook.
+If you mainly want a Character.AI style companion, the [self-hosted AI companion](/blog/own-your-ai-companion) post is the better starting point. If you want the same bot in a specific chat app, start from the [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [LINE](/blog/line-ai-chatbot), [QQ](/blog/qq-ai-chatbot) or [WhatsApp](/blog/whatsapp-ai-chatbot) setup posts, or the [website widget](/blog/chatbot-widget) post. LINE and WhatsApp both need a public HTTPS webhook, because those platforms deliver messages to your server. WhatsApp connects through Meta's official Cloud API.
 
 ## FAQ
 
