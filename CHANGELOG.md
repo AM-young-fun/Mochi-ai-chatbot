@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1
+
+- **Who said what:** the group memory prompt now requires the room summary to attribute statements and opinions to the person who made them, and each person's facts/interests may only come from their own messages. A shared display name no longer makes two members interchangeable; a missing name falls back to the id.
+
 ## 0.3.0
 
 - **WhatsApp channel:** connect a bot to WhatsApp through Meta's official Cloud API from the dashboard (access token, phone number ID, app secret and a verify token). Webhook signatures are checked, replies follow WhatsApp's 24-hour window, and groups work through Meta's Groups API. Setup: [docs/channels.md](docs/channels.md#whatsapp-official-cloud-api).
