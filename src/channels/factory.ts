@@ -7,6 +7,7 @@ import { TelegramAdapter } from "../adapters/telegram.ts";
 import { SlackAdapter } from "../adapters/slack.ts";
 import { QQAdapter } from "../adapters/qq.ts";
 import { LineAdapter } from "../adapters/line.ts";
+import { WhatsAppAdapter, type WhatsAppConfig } from "../adapters/whatsapp.ts";
 import { CustomAdapter, type CustomChannelConfig } from "../adapters/custom.ts";
 
 /** Platforms that have an adapter at all ("web" is served by the HTTP server). */
@@ -19,6 +20,7 @@ export type AdapterCredentials =
   | { platform: "slack"; botToken: string; appToken: string }
   | { platform: "qq"; appId: string; appSecret: string }
   | { platform: "line"; channelAccessToken: string; channelSecret: string }
+  | ({ platform: "whatsapp" } & WhatsAppConfig)
   | ({ platform: "custom" } & CustomChannelConfig);
 
 type Builder = {
@@ -35,6 +37,7 @@ const BUILDERS: Builder = {
   slack: (botId, c, brain) => new SlackAdapter(botId, c.botToken, c.appToken, brain),
   qq: (botId, c, brain) => new QQAdapter(botId, c.appId, c.appSecret, brain),
   line: (botId, c, brain) => new LineAdapter(botId, c.channelAccessToken, c.channelSecret, brain),
+  whatsapp: (botId, { platform: _p, ...config }, brain) => new WhatsAppAdapter(botId, config, brain),
   custom: (botId, { platform: _p, ...config }, brain) =>
     new CustomAdapter(botId, config, brain, undefined, brain.publicUrl ? `${brain.publicUrl}/webhook/custom/${botId}` : ""),
 };
@@ -65,6 +68,8 @@ export const CAPABILITY_MATRIX: Record<ChatPlatform, string[]> = {
   qq: ["reply", "send", "media"],
   // LINE replies with a one-shot replyToken and needs an HTTPS webhook; no history API.
   line: ["reply", "send", "media"],
+  // WhatsApp Cloud API: webhook + 24-hour reply window; no history API.
+  whatsapp: ["reply", "send", "media", "typing"],
   // Custom channel: the owner's bridge over Mochi's signed webhook protocol; history stays in Mochi's own database.
   custom: ["reply", "send", "media"],
 };

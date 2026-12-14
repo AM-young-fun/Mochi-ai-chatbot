@@ -56,7 +56,7 @@ A good chatbot isn't one model. Each Mochi bot uses **several kinds of model cal
 | 🤖 | **Multiple bots** | Run a group-chat companion, a support bot and a study buddy on one server. Each has its own persona, knowledge, channels, memory, models and daily budget. Start from a preset or from scratch. |
 | 🎭 | **Persona & description** | Name, avatar, color, public description, greeting, personality, tone, emoji level, reply length, language, backstory and rules. You can also write the whole prompt yourself. The description is synced to your Telegram and Discord bot profiles. |
 | 📚 | **Knowledge base** | Make a Q&A bot by uploading docs (PDF, Word, Markdown, text, CSV, JSON, HTML), pasting text or importing a web page. Turn on *only answer from the knowledge base* and the bot never guesses. |
-| 🔌 | **Channels** | Connect Discord, Telegram, Slack and QQ from the dashboard. Tokens are verified with each platform before saving, and each bot gets a one-line website widget. |
+| 🔌 | **Channels** | Connect Discord, Telegram, Slack, QQ and WhatsApp from the dashboard. Tokens are verified with each platform before saving, and each bot gets a one-line website widget. |
 | 🧠 | **Memory** | Remembers each person in a chat (personality, things they've shared, interests) and what each room talks about. A small background model updates it every N messages. |
 | 🔎 | **Web search** | Looks up facts it isn't sure about through Flatkey and answers with sources. No separate search API key needed. |
 | 🖼️ | **Image reading** | Reads screenshots, memes and photos with a vision model you choose. |
@@ -137,6 +137,7 @@ Each bot connects to its own accounts. The dashboard walks you through each plat
 | ✈️ Telegram | Token from [@BotFather](https://t.me/BotFather) | For group memory, turn **Group Privacy** off. |
 | 💼 Slack | Bot token (`xoxb-`) + app-level token (`xapp-`) | Socket Mode, so no public URL needed. The dashboard lists the scopes. |
 | 🐧 QQ | AppID + AppSecret from the [QQ Bot Open Platform](https://q.qq.com/) | Official API, no QQ client needed. Add your server's IP to the platform's IP allowlist. Replies to @-mentions in groups, private chats and QQ guild channels. |
+| 🟢 WhatsApp | Permanent access token + phone number ID + app secret from a [Meta app](https://developers.facebook.com/apps), plus a verify token you pick | Official Cloud API. Needs a public HTTPS address for the webhook and a number that isn't on the WhatsApp app. Replies within WhatsApp's 24-hour window; groups via Meta's Groups API. See [docs/channels.md](docs/channels.md#whatsapp-official-cloud-api). |
 | 🌐 Website | Nothing | Copy the one-line snippet. Restrict it to your domains under **Allowed sites**. |
 
 ```html

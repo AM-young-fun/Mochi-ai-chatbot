@@ -30,14 +30,14 @@ even when several messages are in flight (a per-room "last message" is a race; a
 
 ## Capabilities (what each platform can actually do)
 
-| capability | meaning | discord | telegram | slack | qq | web |
-|---|---|:-:|:-:|:-:|:-:|:-:|
-| `reply` | answer a specific message (quote / thread / passive) | ✅ | ✅ | ✅ | ✅ (needs `msg_id`) | ✅ |
-| `send` | send without being asked (channel post, DM a person) | ✅ | ✅ | ✅ | ⚠️ quota-limited | ✅ |
-| `history` | backfill older messages from the platform API | ✅ | ❌ no API | ✅ | ❌ no API | n/a |
-| `media` | download attachments for the vision model | ✅ | ✅ | ✅ | ✅ | ✅ (`data:` URL) |
-| `threads` | keep replies in a thread | ✅ | ❌ | ✅ | ❌ | ❌ |
-| `typing` | typing indicator | ✅ | ✅ | ✅ | ❌ | ❌ |
+| capability | meaning | discord | telegram | slack | qq | whatsapp | web |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `reply` | answer a specific message (quote / thread / passive) | ✅ | ✅ | ✅ | ✅ (needs `msg_id`) | ✅ | ✅ |
+| `send` | send without being asked (channel post, DM a person) | ✅ | ✅ | ✅ | ⚠️ quota-limited | ⚠️ 24-hour window | ✅ |
+| `history` | backfill older messages from the platform API | ✅ | ❌ no API | ✅ | ❌ no API | ❌ no API | n/a |
+| `media` | download attachments for the vision model | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (`data:` URL) |
+| `threads` | keep replies in a thread | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| `typing` | typing indicator | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
 
 The matrix lives in `CAPABILITY_MATRIX` and a test asserts it never drifts from what the adapters declare.
 
@@ -52,6 +52,31 @@ The matrix lives in `CAPABILITY_MATRIX` and a test asserts it never drifts from 
   gateway and, when a callback URL is set on q.qq.com (`/webhook/qq/<botId>`, Ed25519-signed), over HTTP too;
   a message delivered both ways is handled once. The callback carries the same events, so it does not unlock
   messages QQ isn't sending: the group's own "获取群内全部消息" setting still decides that.
+
+## WhatsApp (official Cloud API)
+
+WhatsApp uses Meta's WhatsApp Business Platform Cloud API, the official way for a business number to run a bot.
+No phone or WhatsApp app stays connected, and there is no ban risk from automation. What you need:
+
+* a Meta developer app with the WhatsApp product, linked to a Meta business portfolio;
+* a phone number registered to the Cloud API (it can't also be on the WhatsApp or WhatsApp Business app);
+* a **permanent access token** from a system user (`whatsapp_business_messaging`, `whatsapp_business_management`),
+  the **phone number ID**, the **app secret**, and a **verify token** you make up.
+
+Connect it in the dashboard first, then in the Meta app set **WhatsApp → Configuration → Webhook** to
+`https://<your-mochi>/webhook/whatsapp/<botId>` with the same verify token and subscribe to `messages`. Mochi
+answers Meta's GET check with the challenge, checks `X-Hub-Signature-256` (HMAC-SHA256 with the app secret) on
+every delivery, answers 200 right away and replies in the background, and handles a redelivered message once.
+
+| | |
+|---|---|
+| Text | Both ways; long replies are split at 4096 characters. |
+| Pictures | Incoming images (and their captions) go to the vision model; reply pictures are uploaded to `/media` and sent by id, so no public URL is needed. |
+| Voice, video, stickers, files, locations | Become text notes (Mochi has no speech-to-text). Voice replies go out as an mp3 audio message. |
+| Read + typing | The message gets blue ticks and "typing…" while the model thinks. |
+| Groups | Only groups made through Meta's Groups API (the business number creates them, people join by invite link). The sender is the participant; the room is `group_id`; the bot treats replies to it and @-mentions of its number as addressed to it, and @-mentions of other numbers as not. |
+| History | None: the Cloud API has no history endpoint. |
+| 24-hour rule | Free-form messages only reach someone who wrote in the last 24 hours. Replies are always inside it; scheduled messages to quiet chats are refused by WhatsApp (error 131047, explained in the log). |
 
 ## Custom channel
 
@@ -81,6 +106,7 @@ first; the voice follows and a failure only logs.
 | Slack | mp3 in the thread; needs the `files:write` scope (reinstall the app after adding it) |
 | Website widget | Plays once, with a 🔊 button to replay |
 | Custom channel | mp3 posted to the send audio URI, after the text (see [custom-channel.md](custom-channel.md)) |
+| WhatsApp | mp3 audio message after the text |
 | LINE, QQ guild channels | Text only for now (LINE needs m4a audio from a public URL) |
 
 ## Scheduled messages
