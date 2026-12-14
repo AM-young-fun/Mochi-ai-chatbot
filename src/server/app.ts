@@ -21,6 +21,7 @@ import { inspectLivliv, MAX_MODEL_BYTES, MAX_PICTURE_BYTES, pictureType, type Fi
 import { extractFileText, fetchUrlText, SUPPORTED_FILE_TYPES } from "../knowledge/ingest.ts";
 import { detectDocLang, missingLanguages, translateDocument } from "../knowledge/translate.ts";
 import { WHY_FLATKEY, flatkeyUrl } from "../flatkey/why.ts";
+import { mountMcp } from "./mcp.ts";
 
 export interface ServerDeps {
   brain: Brain;
@@ -407,6 +408,7 @@ export function createServer(d: ServerDeps) {
     authFails.delete(ip);
     res.json({ token });
   });
+  mountMcp(app, { store: d.store, bots: d.bots, channels: d.channels });
   app.use("/api/auth", authRoutes);
 
   admin.use((req, res, next) => {

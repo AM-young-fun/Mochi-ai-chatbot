@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- **MCP server (`POST /mcp`):** Codex and Claude Code can now list bots, read a chat's recent messages and send a message as a bot. Streamable HTTP, bearer token via `MOCHI_MCP_TOKEN`. Setup: [docs/mcp.md](docs/mcp.md).
+
 ## 0.3.1
 
 - **Who said what:** the group memory prompt now requires the room summary to attribute statements and opinions to the person who made them, and each person's facts/interests may only come from their own messages. A shared display name no longer makes two members interchangeable; a missing name falls back to the id.
