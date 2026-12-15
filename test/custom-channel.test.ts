@@ -213,6 +213,23 @@ test("audio and video in a callback reach the model as transcript and notes", as
   assert.equal(seen[0].text, "[voice message] how do refunds work?\n[sent a voice message (audio/ogg, 12s)]\n[sent a video (video/mp4)] the error I get");
 });
 
+test("a video in a callback is handed to the brain to load on demand, inline or by URL", async () => {
+  const seen: any[] = [];
+  const adapter = new CustomAdapter("mochi", config(), brain("ok", seen), bridge().http);
+  const clip = Buffer.from("fake mp4 bytes");
+  await adapter.handleWebhook(
+    ...signed(message({ video: [{ data: clip.toString("base64"), mimeType: "video/mp4", durationMs: 8000 }, { url: "https://cdn.example.com/c.mp4" }] })),
+  );
+  await adapter.drain();
+  const [inline, linked] = seen[0].videos;
+  assert.equal(inline.mimeType, "video/mp4");
+  assert.equal(inline.seconds, 8);
+  assert.equal(inline.bytes, clip.length);
+  assert.deepEqual(await inline.load(1024), clip);
+  assert.equal(await inline.load(4), null, "over the cap the brain passes in");
+  assert.equal(typeof linked.load, "function");
+});
+
 test("voice replies: async posts mp3 to the audio URI after the text; sync returns it inline", async () => {
   const b = bridge();
   const adapter = new CustomAdapter("mochi", config(), speakingBrain(), b.http);

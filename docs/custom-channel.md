@@ -179,7 +179,7 @@ features that make video can use it without a protocol change.
 | `text` | | The message text |
 | `images` | | Up to 4. A public `http(s)` URL, or inline base64 `data`. Mochi checks the bytes are really an image (max 8 MB). The vision model sees them |
 | `audio` | | Up to 4 voice notes or audio files. Mochi has no speech-to-text, so it reads the `transcript` you pass (from your platform or your own STT). Without one, the model is told a voice message arrived |
-| `video` | | Up to 4 clips. The model can't watch video, so it is told a video arrived, with its `caption` |
+| `video` | | Up to 4 clips (`url` or inline `data`, max 16 MB inline; `durationMs` helps). The first one is watched when the bot answers (see [Videos](channels.md#videos)), and the `caption` is passed along as text |
 | `mentionsBot` | | The bot was @-mentioned or replied to. If you leave it out, Mochi uses `mentions` / `quote`: `true` in a dm, or when the bot is mentioned or quoted. In groups the bot always answers a mention, and otherwise follows the bot's group settings |
 | `addressesOthers` | | The message is aimed at someone else, so the bot stays out of it. If you leave it out, Mochi uses `mentions` / `quote`: someone other than the bot is mentioned or quoted |
 | `replyMode` | | `"async"` (default) or `"sync"`, see below |

@@ -1,8 +1,8 @@
 import { ChannelType, Client, Events, GatewayIntentBits, Partials, type Message } from "discord.js";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { splitMessage } from "./util.ts";
+import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchBytes, splitMessage } from "./util.ts";
 
 /**
  * Discord adapter. In the Discord developer portal, enable the "Message Content" privileged intent
@@ -63,7 +63,16 @@ export class DiscordAdapter extends ChannelAdapter {
       .filter((a) => a.contentType?.startsWith("image/"))
       .map((a) => ({ url: a.url, mimeType: a.contentType ?? undefined }));
 
-    const text = m.content.replace(new RegExp(`<@!?${me.id}>`, "g"), "").trim();
+    // Video attachments sit on Discord's public CDN; fetched only if the bot answers.
+    const clips = [...m.attachments.values()].filter((a) => a.contentType?.startsWith("video/"));
+    const videos: VideoInput[] = clips.map((a) => ({
+      mimeType: a.contentType ?? undefined,
+      bytes: a.size,
+      seconds: a.duration ?? undefined,
+      load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`),
+    }));
+
+    const text = [m.content.replace(new RegExp(`<@!?${me.id}>`, "g"), "").trim(), ...clips.map(() => "[sent a video]")].filter(Boolean).join("\n");
     const roomName = "name" in m.channel && m.channel.name ? `#${m.channel.name}` : undefined;
 
     const sendTyping = () => ("sendTyping" in m.channel ? m.channel.sendTyping().catch(() => {}) : undefined);
@@ -81,6 +90,7 @@ export class DiscordAdapter extends ChannelAdapter {
       userName: m.member?.displayName ?? m.author.globalName ?? m.author.username,
       text,
       images,
+      videos,
       isDirect,
       mentionsBot,
       timestamp: m.createdTimestamp,

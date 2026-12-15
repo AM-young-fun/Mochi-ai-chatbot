@@ -94,6 +94,22 @@ export interface BotSettings {
     /** 0.5–2. */
     speed: number;
   };
+  /**
+   * Videos people send. A short clip goes whole to a video model (picture and sound); a longer one
+   * becomes a few stills for the vision model plus a transcript of its sound. The result feeds the
+   * normal reply. Video is the most expensive input, so every step has a cap.
+   */
+  video: {
+    enabled: boolean;
+    /** A model that takes video and audio (e.g. Gemini). Empty = stills only, no sound. */
+    model: string;
+    /** Clips up to this long go whole to the video model. */
+    nativeMaxSeconds: number;
+    /** Longer clips are only looked at up to this point. */
+    maxSeconds: number;
+    /** Clips bigger than this are not downloaded at all. */
+    maxMB: number;
+  };
   /** Scheduled messages: the time zone their times are in, and who may add them by chatting. */
   schedule: {
     /** IANA time zone, e.g. "Asia/Shanghai". */
@@ -169,6 +185,7 @@ export const BASE_BOT: Omit<BotSettings, "id" | "createdAt"> = {
   search: { mode: "messages", maxSearchesPerReply: 2 },
   safeguard: { prompt: true, redactSecrets: true, floodPerMinute: 20 },
   voice: { mode: "off", model: "", voice: "alloy", speed: 1 },
+  video: { enabled: true, model: "gemini-3.5-flash", nativeMaxSeconds: 60, maxSeconds: 300, maxMB: 20 },
   schedule: { timezone: "UTC", allowed: [], chatTimezones: {} },
   triggers: { replyInDirectMessages: true, replyWhenMentioned: true, replyWhenNameSaid: true, randomReplyChance: 0, followUpMessages: 5, followUpChance: 0.5, mergeSeconds: 3 },
   limits: { maxReplyTokens: 600, historyMessages: 20, memoryUpdateEvery: 12, dailyTokenBudget: 0, maxImagesPerMessage: 2 },
@@ -426,6 +443,12 @@ b.knowledge.fallbackMessage = str(b.knowledge.fallbackMessage, 500) || d.knowled
   b.voice.model = str(b.voice.model, 120).trim();
   b.voice.voice = str(b.voice.voice, 60, "alloy").trim() || "alloy";
   b.voice.speed = clamp(b.voice.speed, 0.5, 2, 1);
+  b.video = isObj(b.video) ? b.video : structuredClone(d.video);
+  b.video.enabled = b.video.enabled === undefined ? d.video.enabled : Boolean(b.video.enabled);
+  b.video.model = typeof b.video.model === "string" ? str(b.video.model, 120).trim() : d.video.model;
+  b.video.nativeMaxSeconds = clamp(b.video.nativeMaxSeconds, 5, 600, d.video.nativeMaxSeconds);
+  b.video.maxSeconds = clamp(b.video.maxSeconds, 10, 3600, d.video.maxSeconds);
+  b.video.maxMB = clamp(b.video.maxMB, 1, 100, d.video.maxMB);
   b.schedule = isObj(b.schedule) ? b.schedule : structuredClone(d.schedule);
   b.schedule.timezone = validTimeZone(str(b.schedule.timezone, 64, "UTC")) ? str(b.schedule.timezone, 64, "UTC") : "UTC";
   b.schedule.allowed = Array.isArray(b.schedule.allowed)

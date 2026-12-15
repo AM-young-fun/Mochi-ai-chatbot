@@ -1066,6 +1066,7 @@ async function tabAbilities(b) {
         <label>${t("Memory model")}<small>${t("Background summaries and people profiles. A small model is fine.")}</small>${modelPicker("m-memory", b.models.memory)}</label>
         <label>${t("Search model")}<small>${t("Web search runs on the model's built-in search tool (Claude or GPT).")}</small>${modelPicker("m-search", b.models.search)}</label>
         <label>${t("Voice model")}<small>${t("Text-to-speech for voice replies. Leave on “No voice” to keep replies text only.")}</small>${modelPicker("m-tts", b.voice.model, t("No voice"))}</label>
+        <label>${t("Video model")}<small>${t("Watches videos people send, picture and sound. Must accept video input, like Gemini.")}</small>${modelPicker("m-video", b.video?.model ?? "", t("Stills only"))}</label>
       </div>
       <p class="muted small">${MODELS.length ? t("{n} models available on your Flatkey key, the same list as {link}. Pick one, or choose “Custom model ID…” to type any ID.", { n: MODELS.length, link: modelsLink }) : ov.flatkey.bound ? t("Couldn't load the model list right now. Type a model ID instead.") : t('Bind your <a href="#flatkey">Flatkey API key</a> to load the model list. Until then, type a model ID.')}</p>
     </div>
@@ -1091,6 +1092,15 @@ async function tabAbilities(b) {
       <div class="actions left"><button class="btn ghost small" id="v-preview" type="button">▶️ ${t("Preview voice")}</button><span class="muted small" id="v-status"></span></div>
     </div>
     <div class="card">
+      <h3>🎬 ${t("Videos")}</h3>
+      <div class="toggle-row"><div><b>${t("Watch videos")}</b><p class="muted small">${t("When someone sends a video and the bot answers, a short clip goes whole to the video model, which watches the picture and listens to the sound. A longer clip becomes a few stills for the vision model plus a transcript of what is said. Video is the most expensive input, so the limits below cap it.")}</p></div><label class="switch"><input type="checkbox" id="f-video" ${b.video?.enabled !== false ? "checked" : ""} /><span></span></label></div>
+      <div class="grid3">
+        <label>${t("Watch whole clips up to (seconds)")}<small>${t("Longer clips use stills and a transcript instead.")}</small>${n("vd-native", b.video?.nativeMaxSeconds ?? 60, 5, 600)}</label>
+        <label>${t("Look at long clips up to (seconds)")}<small>${t("Anything after this point is skipped.")}</small>${n("vd-max", b.video?.maxSeconds ?? 300, 10, 3600)}</label>
+        <label>${t("Largest video (MB)")}<small>${t("Bigger files are not downloaded at all.")}</small>${n("vd-mb", b.video?.maxMB ?? 20, 1, 100)}</label>
+      </div>
+    </div>
+    <div class="card">
       <h3>${t("Safety")}</h3>
       <p class="muted small">${t("Chat messages, documents and search results can contain text aimed at the model. These guards are deterministic: they run in the server, not in the model.")}</p>
       <div class="toggle-row"><div><b>🛡️ ${t("Prompt safeguard")}</b><p class="muted small">${t("Strips role and template syntax from untrusted text, marks quoted passages as data, refuses search queries that carry URLs or tokens, and drops any reply that leaks its instructions.")}</p></div><label class="switch"><input type="checkbox" id="sfg-prompt" ${b.safeguard?.prompt !== false ? "checked" : ""} /><span></span></label></div>
@@ -1113,6 +1123,7 @@ async function tabAbilities(b) {
     <div class="sticky-save"><button class="btn primary" id="save-abilities">${t("Save")}</button></div>`;
   wirePickers($("#tab"));
   for (const k of ["memory", "search", "vision", "tarot"]) $("#f-" + k).addEventListener("change", (e) => saveBot({ features: { [k]: e.target.checked } }, featureToast[k][e.target.checked ? 0 : 1]));
+  $("#f-video").addEventListener("change", (e) => saveBot({ video: { enabled: e.target.checked } }, e.target.checked ? t("Video watching on") : t("Video watching off")));
   $("#sfg-prompt").addEventListener("change", (e) => saveBot({ safeguard: { prompt: e.target.checked } }, e.target.checked ? t("Safeguard on") : t("Safeguard off")));
   $("#sfg-redact").addEventListener("change", (e) => saveBot({ safeguard: { redactSecrets: e.target.checked } }, e.target.checked ? t("Secret scrubbing on") : t("Secret scrubbing off")));
   const picked = (id) => ($("#" + id + "-sel").value === "__custom" ? $("#" + id).value : $("#" + id + "-sel").value).trim();
@@ -1139,6 +1150,7 @@ async function tabAbilities(b) {
   });
   $("#save-abilities").addEventListener("click", () => saveBot({
     voice: voiceSettings(),
+    video: { model: picked("m-video"), nativeMaxSeconds: +$("#vd-native").value, maxSeconds: +$("#vd-max").value, maxMB: +$("#vd-mb").value },
     models: Object.fromEntries(["chat", "vision", "memory", "search"].map((k) => [k, picked("m-" + k)]).filter(([, v]) => v)),
     limits: { dailyTokenBudget: +$("#l-budget").value, maxReplyTokens: +$("#l-reply").value, historyMessages: +$("#l-history").value, memoryUpdateEvery: +$("#l-every").value, maxImagesPerMessage: +$("#l-images").value },
     safeguard: { floodPerMinute: +$("#l-flood").value },
@@ -1418,7 +1430,7 @@ function viewFlatkey() {
 }
 
 // ── Usage page ───────────────────────────────────────────────────
-const FEATURE_LABEL = () => ({ chat: "💬 " + t("chat"), vision: "🖼️ " + t("vision"), search: "🔎 " + t("search"), memory: "🧠 " + t("memory") });
+const FEATURE_LABEL = () => ({ chat: "💬 " + t("chat"), vision: "🖼️ " + t("vision"), video: "🎬 " + t("video"), search: "🔎 " + t("search"), memory: "🧠 " + t("memory") });
 async function viewUsage() {
   await refreshOverview();
   const [{ pricing }] = await Promise.all([api("/pricing"), ensureModels()]);

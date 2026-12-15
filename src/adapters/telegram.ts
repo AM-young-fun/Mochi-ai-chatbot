@@ -1,8 +1,11 @@
 import { Bot, InputFile, type Context } from "grammy";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { fetchAsDataUrl, splitMessage } from "./util.ts";
+import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
+
+/** The Bot API only lets bots download files up to 20 MB. */
+const TELEGRAM_MAX_DOWNLOAD = 20 * 1024 * 1024;
 import { proxyAgent } from "../core/proxy.ts";
 
 /**
@@ -41,7 +44,7 @@ export class TelegramAdapter extends ChannelAdapter {
     const bot = new Bot(this.token, agent ? { client: { baseFetchConfig: { agent, compress: true } } } : undefined);
     await bot.init();
     const me = bot.botInfo;
-    bot.on(["message:text", "message:photo"], (ctx) =>
+    bot.on(["message:text", "message:photo", "message:video", "message:video_note", "message:animation"], (ctx) =>
       void this.onMessage(ctx, me.id, me.username).catch((e) => console.error(`[telegram:${this.botId}]`, e)),
     );
     bot.catch((err) => console.error(`[telegram:${this.botId}]`, err.message));
@@ -89,6 +92,26 @@ export class TelegramAdapter extends ChannelAdapter {
       }
     }
 
+    // A clip is only fetched if the bot answers. Bots can't download files over 20 MB from Telegram.
+    const videos: VideoInput[] = [];
+    const notes: string[] = [];
+    const clip = m.video ?? m.video_note ?? m.animation;
+    if (clip) {
+      const seconds = clip.duration || undefined;
+      notes.push(`[sent a video${seconds ? ` (${seconds}s)` : ""}]`);
+      videos.push({
+        mimeType: "mime_type" in clip ? clip.mime_type : "video/mp4",
+        seconds,
+        bytes: clip.file_size,
+        load: async (max) => {
+          if ((clip.file_size ?? 0) > Math.min(max, TELEGRAM_MAX_DOWNLOAD)) return null;
+          const file = await ctx.api.getFile(clip.file_id).catch(() => null);
+          if (!file?.file_path) return null;
+          return fetchBytes(`https://api.telegram.org/file/bot${this.token}/${file.file_path}`, {}, max, `telegram:${this.botId}`);
+        },
+      });
+    }
+
     if (isDirect || mentionsBot) void ctx.replyWithChatAction("typing").catch(() => {});
     const from = m.from;
     const incoming: IncomingMessage = {
@@ -99,8 +122,9 @@ export class TelegramAdapter extends ChannelAdapter {
       roomName: "title" in m.chat ? m.chat.title : undefined,
       userId: String(from.id),
       userName: [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "someone",
-      text: raw.replace(new RegExp(`@${username}`, "ig"), "").trim(),
+      text: [raw.replace(new RegExp(`@${username}`, "ig"), "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
+      videos,
       isDirect,
       mentionsBot,
       timestamp: m.date * 1000,

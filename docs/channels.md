@@ -72,7 +72,8 @@ every delivery, answers 200 right away and replies in the background, and handle
 |---|---|
 | Text | Both ways; long replies are split at 4096 characters. |
 | Pictures | Incoming images (and their captions) go to the vision model; reply pictures are uploaded to `/media` and sent by id, so no public URL is needed. |
-| Voice, video, stickers, files, locations | Become text notes (Mochi has no speech-to-text). Voice replies go out as an mp3 audio message. |
+| Video | Watched when the bot answers, see [Videos](#videos). |
+| Voice, stickers, files, locations | Become text notes (Mochi has no speech-to-text). Voice replies go out as an mp3 audio message. |
 | Read + typing | The message gets blue ticks and "typing…" while the model thinks. |
 | Groups | Only groups made through Meta's Groups API (the business number creates them, people join by invite link). The sender is the participant; the room is `group_id`; the bot treats replies to it and @-mentions of its number as addressed to it, and @-mentions of other numbers as not. |
 | History | None: the Cloud API has no history endpoint. |
@@ -91,6 +92,27 @@ All adapters normalize into `IncomingMessage` and hand it to the same `Brain.han
 knowledge, safety guards, flood control and cost accounting behave identically no matter where the message came
 from. Anything that is not an image becomes a text note (`[sent a video (video/mp4)]`), so the model knows
 something arrived instead of claiming it saw nothing.
+
+## Videos
+
+Every channel that receives video (Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel) hands the
+clip to the brain without downloading it. Only when the bot decides to answer is the clip fetched, and only one
+clip per answer:
+
+1. A clip over **Largest video (MB)** (default 20) is never downloaded. The bot says it is too big.
+2. A clip up to **Watch whole clips up to** (default 60 s) goes whole to the **video model** (default
+   `gemini-3.5-flash` on Flatkey) as a `video_url` part. It watches the picture, listens to the sound, and writes
+   a description.
+3. A longer clip, or one the video model refuses, goes through ffmpeg: up to 6 stills for the vision model, and its
+   sound as a small mp3 that the video model transcribes. Only the first **Look at long clips up to** seconds
+   (default 300) are read.
+
+The description or transcript goes into the normal reply's system prompt as data (never instructions), so the chat
+model and persona answer as usual. Video-model calls are recorded as the `video` feature in usage and count toward
+the daily budget. All of this is set per bot under Models & abilities → Videos; with no video model the bot reads
+stills only. ffmpeg ships in the Docker image; without it, only step 2 works.
+
+Telegram bots can't download files over 20 MB, whatever the cap says.
 
 ## Voice replies (text-to-speech)
 
