@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.3
+
+- **Time in the summary:** the memory pass now receives each message's local time in the chat's zone and the current time, and its instructions require relative times in the room summary ("Thursday evening Mei said …") instead of leaving everything undated.
+
 ## 0.4.2
 
 - **Time is part of the transcript:** each history line now starts with its local time in the chat's zone, and the memory pass receives each message's timestamp, so "who said what when" stops drifting.

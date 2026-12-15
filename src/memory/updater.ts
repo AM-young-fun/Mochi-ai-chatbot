@@ -1,6 +1,8 @@
 import type { FlatkeyClient } from "../flatkey/client.ts";
+import { chatTimezone } from "../core/bots.ts";
 import type { BotRegistry } from "../core/bots.ts";
 import type { Platform } from "../core/types.ts";
+import { formatLocal } from "../core/scheduler.ts";
 import type { MemoryStore } from "./store.ts";
 
 const SYSTEM = `You maintain the long-term memory of a group-chat bot.
@@ -22,6 +24,7 @@ Rules:
 - Attribute what was said: the room summary must name who said or did what ("Mei said the deploy is Thursday", "A and B disagreed about the price"). Never carry a claim or an opinion from one person onto another, and never merge two people's positions into one statement.
 - In each person's facts and interests, use only that user_id's own messages. If someone else talked about the topic, it is not that person's fact.
 - Two people can share a display name; user_id is the identity, name is only how to address them.
+- Every message carries \`at\`, its local time in this chat's time zone, and the input says what time it is now. When something happened matters, say roughly when ("on Tuesday evening Mei said the deploy is Thursday"), and keep dates and plans from the messages. Never invent a time.
 - Write in the language the chat is in.`;
 
 /**
@@ -58,10 +61,13 @@ export class MemoryUpdater {
     const msgs = await this.store.recentMessages(botId, platform, roomId, Math.min(n + 4, 80));
     if (msgs.length === 0) return;
 
+    const tz = chatTimezone(s, platform, roomId);
     const humanIds = [...new Set(msgs.filter((m) => !m.isBot).map((m) => m.userId))];
     const people = await this.store.getPeople(botId, platform, humanIds);
 
     const input = {
+      now: formatLocal(Date.now(), tz, true),
+      timezone: tz,
       previous_room_summary: room?.summary ?? "",
       previous_topics: room?.recentTopics ?? [],
       people: people.map((p) => ({
@@ -75,7 +81,7 @@ export class MemoryUpdater {
         user_id: m.isBot ? "BOT" : m.userId,
         name: m.isBot ? s.persona.name : m.userName || m.userId,
         text: m.text.slice(0, 600) + (m.hasImage ? " [image]" : ""),
-        at: m.ts,
+        at: formatLocal(m.ts, tz, true),
       })),
     };
 
