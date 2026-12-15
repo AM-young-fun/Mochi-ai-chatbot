@@ -2,13 +2,13 @@
 title: "University Chatbot That Answers From Your Campus Docs"
 description: "A university chatbot answers from your catalog and campus policies. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-07"
-updated: "2026-12-07"
+updated: "2026-12-15"
 keywords: ["university chatbot","campus chatbot","college chatbot","university faq chatbot","chatbot for university website"]
 ---
 
 A university chatbot answers questions about a campus from the catalog, student handbook, housing policies, office hours and other pages you already publish. Prospective students, current students and visitors often ask the same questions after the office has closed. Many tools that fill this job are licensed campus platforms with admissions messaging and student records. You can also host a narrower bot yourself, if the job is answering from documents you control.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot in a [website chatbot widget](/blog/chatbot-widget), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), or [LINE](/blog/line-ai-chatbot). It answers from a [knowledge base](/blog/knowledge-base-chatbot) you upload. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot in a [website chatbot widget](/blog/chatbot-widget), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot), or [WhatsApp](/blog/whatsapp-ai-chatbot). It answers from a [knowledge base](/blog/knowledge-base-chatbot) you upload. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
 
 ## What a university chatbot should do
 
@@ -37,9 +37,10 @@ The same university chatbot can live where people already ask questions:
 - A [website chatbot widget](/blog/chatbot-widget) on a department or campus site, limited to your domains under **Allowed sites**.
 - [Slack](/blog/ai-chatbot-for-slack), if a staff or student services team already works there. Slack uses Socket Mode, so a public URL is not required.
 - [Discord](/blog/discord-ai-chatbot) or [Telegram](/blog/telegram-ai-chatbot), if that is the community for a department, club, or orientation group. In a Telegram group, turn Group Privacy off if the bot should remember the room, then remove the bot and add it again.
-- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter.
+- [WhatsApp](/blog/whatsapp-ai-chatbot), through Meta's official Cloud API, if students or applicants already message a WhatsApp number.
 
-Mochi does not document WhatsApp, SMS, Instagram, Messenger, or Microsoft Teams. If your campus plan depends on those channels, this is not that product.
+LINE and WhatsApp both need a public HTTPS webhook, because those platforms deliver messages to your server. Mochi does not document SMS, Instagram, Messenger, or Microsoft Teams. If your campus plan depends on those channels, this is not that product.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard is available in English, Chinese, Japanese and Portuguese.
 
@@ -74,7 +75,7 @@ No. An [AI chatbot for education](/blog/ai-chatbot-for-education) answers a clas
 No. Mochi does not document a connection to a student information system, an applicant portal, or a live enrollment database. It answers from the files and public pages you give it.
 
 **Can it text applicants or talk on WhatsApp?**
-No. Mochi does not document SMS campaigns or WhatsApp. It can live in a website widget, Discord, Telegram, Slack, QQ, or LINE.
+It does not document SMS campaigns. It can talk on [WhatsApp](/blog/whatsapp-ai-chatbot) through Meta's official Cloud API, but WhatsApp only allows free-form messages to someone who wrote to the number in the last 24 hours, so it is not a tool for outbound campaigns. It can also live in a website widget, Discord, Telegram, Slack, QQ, or LINE.
 
 **Will every answer cite the source page?**
 Not necessarily. You can inspect retrieval in **Test retrieval**, but replies are not guaranteed to cite a filename. If you need that citation style, this is not a drop-in replacement for a campus platform that advertises it.
