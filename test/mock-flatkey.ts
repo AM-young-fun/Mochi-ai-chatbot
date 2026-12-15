@@ -57,6 +57,15 @@ export function startMockFlatkey(
       const sys = String(msgs[0]?.content ?? "");
       const usage = { prompt_tokens: 100, completion_tokens: 20 };
 
+      // A video model watching a clip, or transcribing its sound.
+      if (Array.isArray(last?.content) && last.content.some((p: any) => p.type === "video_url")) {
+        if (String(body.model).startsWith("bad-")) return send({ error: { message: "model does not take video" } }, 400);
+        return send({ choices: [{ message: { role: "assistant", content: "A grey cat jumps onto a kitchen table and knocks a cup over. Someone laughs and says \"Boba, no!\"" } }], usage });
+      }
+      if (Array.isArray(last?.content) && last.content.some((p: any) => p.type === "input_audio")) {
+        return send({ choices: [{ message: { role: "assistant", content: "Boba, no!" } }], usage });
+      }
+
       // Grouping a burst of messages by topic: messages mentioning "cat" together, the rest together.
       if (body.response_format?.type === "json_object" && sys.startsWith("Messages just sent to")) {
         const lines = String(last.content).split("\n");

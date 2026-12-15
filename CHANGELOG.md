@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Video understanding:** videos sent on Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel are now watched when the bot answers. A short clip goes whole to a video model (default `gemini-3.5-flash` on Flatkey, picture and sound); a longer one becomes stills for the vision model plus a transcript of its sound. The result feeds the normal reply. Clips are only downloaded when the bot answers, and size, length and model are set per bot under Models & abilities → Videos. Video-model calls show as `video` in usage.
+
 ## 0.4.5
 
 - **Quieter in group chats:** when nobody addressed the bot, its instructions now say plainly that it is a guest, list the only three reasons to speak, and treat silence as the normal answer. Its name coming up in passing no longer counts as an invitation.

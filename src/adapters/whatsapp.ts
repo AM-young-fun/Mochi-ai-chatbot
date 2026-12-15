@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { fetchAsDataUrl, splitMessage } from "./util.ts";
+import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
  * WhatsApp adapter (official WhatsApp Business Platform, Cloud API, hosted by Meta).
@@ -47,7 +47,7 @@ interface WaMessage {
   group_id?: string;
   text?: { body?: string };
   image?: { id?: string; mime_type?: string; caption?: string };
-  video?: { caption?: string };
+  video?: { id?: string; mime_type?: string; caption?: string };
   document?: { filename?: string; caption?: string };
   location?: { name?: string; address?: string; latitude?: number; longitude?: number };
   context?: { from?: string; id?: string };
@@ -187,6 +187,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
     const roomId = m.group_id ?? m.from;
 
     const images: ImageInput[] = [];
+    const videos: VideoInput[] = [];
     const notes: string[] = [];
     let text = "";
     switch (m.type) {
@@ -209,6 +210,10 @@ export class WhatsAppAdapter extends ChannelAdapter {
       case "video":
         text = m.video?.caption ?? "";
         notes.push("[sent a video]");
+        if (m.video?.id) {
+          const mediaId = m.video.id;
+          videos.push({ mimeType: m.video.mime_type, load: (max) => this.downloadMedia(mediaId, max) });
+        }
         break;
       case "document":
         text = m.document?.caption ?? "";
@@ -243,6 +248,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
       userName: profileName?.trim() || `WhatsApp ${m.from.slice(-4)}`,
       text: [text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
+      videos,
       isDirect,
       mentionsBot: isDirect || tagsBot,
       addressesOthers: !isDirect && !tagsBot && tagsOther,
@@ -266,6 +272,13 @@ export class WhatsAppAdapter extends ChannelAdapter {
     const meta = await this.api("GET", `/${encodeURIComponent(mediaId)}`).catch(() => null);
     if (!meta?.url) return null;
     return fetchAsDataUrl(meta.url, { authorization: `Bearer ${this.config.accessToken}` }, { expectMime: mime ?? meta.mime_type, via: `whatsapp:${this.botId}` });
+  }
+
+  /** Any media file (a video) by id, up to maxBytes; the media lookup tells its size before the download. */
+  private async downloadMedia(mediaId: string, maxBytes: number): Promise<Buffer | null> {
+    const meta = await this.api("GET", `/${encodeURIComponent(mediaId)}`).catch(() => null);
+    if (!meta?.url || Number(meta.file_size ?? 0) > maxBytes) return null;
+    return fetchBytes(meta.url, { authorization: `Bearer ${this.config.accessToken}` }, maxBytes, `whatsapp:${this.botId}`);
   }
 
   private async showTyping(messageId: string): Promise<void> {

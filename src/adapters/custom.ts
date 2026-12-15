@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { BotReply, ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { fetchAsDataUrl, sniffImageMime } from "./util.ts";
+import type { BotReply, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchAsDataUrl, fetchBytes, sniffImageMime } from "./util.ts";
 
 /**
  * Custom channel: connect Mochi to any chat backend you run yourself, over a small signed webhook protocol
@@ -82,7 +82,7 @@ export interface CustomInbound {
   images?: CustomMedia[];
   /** Voice notes or audio files. Mochi has no speech-to-text, so pass the bridge's own `transcript` to have it read. */
   audio?: (CustomMedia & { transcript?: string })[];
-  /** Video clips. The model can't watch them: it is told a video arrived, with its `caption` if given. */
+  /** Video clips. Mochi has a video model watch a short clip, or reads stills plus a transcript of a long one. */
   video?: (CustomMedia & { caption?: string })[];
   /** The bot was @-mentioned or replied to. Defaults to true in a dm and false in a group. */
   mentionsBot?: boolean;
@@ -310,7 +310,7 @@ export class CustomAdapter extends ChannelAdapter {
       : "";
 
     const images: ImageInput[] = [];
-    const videos: string[] = [];
+    const videos: VideoInput[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
       const got = await this.readImage(img);
@@ -324,9 +324,8 @@ export class CustomAdapter extends ChannelAdapter {
     for (const v of (Array.isArray(p.video) ? p.video : []).slice(0, MAX_MEDIA_IN)) {
       const caption = String(v?.caption ?? "").trim();
       notes.push(`[sent a video${describeMedia(v)}]${caption ? ` ${caption}` : ""}`);
-      // Keep the clip itself when it is small enough: the brain pulls stills out
-      // of it with ffmpeg and shows those to a normal vision model.
-      const got = await this.readVideo(v);
+      // The clip itself, fetched only if the bot answers; the brain has a video model watch it.
+      const got = this.readVideo(v);
       if (got) videos.push(got);
     }
     return {
@@ -349,16 +348,18 @@ export class CustomAdapter extends ChannelAdapter {
   }
 
   /** Inline base64 is checked by its magic bytes; URLs go through the shared downloader (no private hosts). */
-  /** A clip as a data: URL, if it is small enough to carry through the brain. */
-  private async readVideo(v: { url?: string; data?: string }): Promise<string | null> {
+  /** A clip to load on demand: inline base64 (capped by MAX_VIDEO_BYTES) or a URL through the shared downloader. */
+  private readVideo(v: CustomMedia | undefined): VideoInput | null {
+    const mimeType = v?.mimeType ? String(v.mimeType) : undefined;
+    const seconds = Number(v?.durationMs) > 0 ? Number(v!.durationMs) / 1000 : undefined;
     if (v?.data) {
       const buf = Buffer.from(String(v.data), "base64");
       if (!buf.length || buf.length > MAX_VIDEO_BYTES) return null;
-      return `data:video/mp4;base64,${buf.toString("base64")}`;
+      return { load: async (max) => (buf.length <= max ? buf : null), bytes: buf.length, mimeType, seconds };
     }
     if (v?.url) {
-      const got = await fetchAsDataUrl(String(v.url), {}, { via: `custom:${this.botId}` }).catch(() => null);
-      if (got && got.url.length <= MAX_VIDEO_BYTES * 2) return got.url;
+      const url = String(v.url);
+      return { load: (max) => fetchBytes(url, {}, max, `custom:${this.botId}`), mimeType, seconds };
     }
     return null;
   }

@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { fetchAsDataUrl, splitMessage } from "./util.ts";
+import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
  * LINE adapter (Messaging API, LINE Official Account).
@@ -27,7 +27,7 @@ interface LineEvent {
   timestamp?: number;
   replyToken?: string;
   source?: { type: "user" | "group" | "room"; userId?: string; groupId?: string; roomId?: string };
-  message?: { id?: string; type?: string; text?: string; fileName?: string; fileSize?: number; mention?: { mentionees?: { isSelf?: boolean; userId?: string }[] } };
+  message?: { id?: string; type?: string; text?: string; fileName?: string; fileSize?: number; duration?: number; contentProvider?: { type?: string; originalContentUrl?: string }; mention?: { mentionees?: { isSelf?: boolean; userId?: string }[] } };
 }
 
 export class LineAdapter extends ChannelAdapter {
@@ -120,6 +120,7 @@ export class LineAdapter extends ChannelAdapter {
     const msg = event.message;
 
     const images: ImageInput[] = [];
+    const videos: VideoInput[] = [];
     const notes: string[] = [];
     if (msg.type === "image" && msg.id) {
       const img = await fetchAsDataUrl(`${DATA_API}/v2/bot/message/${msg.id}/content`, { authorization: `Bearer ${this.channelAccessToken}` }, { expectMime: "image/jpeg", via: `line:${this.botId}` });
@@ -128,7 +129,21 @@ export class LineAdapter extends ChannelAdapter {
     } else if (msg.type === "sticker") {
       notes.push("[sent a sticker]");
     } else if (msg.type === "video") {
-      notes.push("[sent a video]");
+      const seconds = Number(msg.duration) > 0 ? Number(msg.duration) / 1000 : undefined;
+      notes.push(`[sent a video${seconds ? ` (${Math.round(seconds)}s)` : ""}]`);
+      // LINE keeps the clip (or links to the sender's copy); fetched only if the bot answers.
+      const external = msg.contentProvider?.type === "external" ? msg.contentProvider.originalContentUrl : undefined;
+      const id = msg.id;
+      if (external || id) {
+        videos.push({
+          mimeType: "video/mp4",
+          seconds,
+          load: (max) =>
+            external
+              ? fetchBytes(external, {}, max, `line:${this.botId}`)
+              : fetchBytes(`${DATA_API}/v2/bot/message/${id}/content`, { authorization: `Bearer ${this.channelAccessToken}` }, max, `line:${this.botId}`),
+        });
+      }
     } else if (msg.type === "audio") {
       notes.push("[sent a voice message]");
     } else if (msg.type === "file") {
@@ -159,6 +174,7 @@ export class LineAdapter extends ChannelAdapter {
       userName: source.userId ? `LINE ${source.userId.slice(-4)}` : "LINE user",
       text: [String(msg.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
+      videos,
       isDirect,
       mentionsBot: isDirect || tagsBot,
       timestamp: event.timestamp,

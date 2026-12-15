@@ -6,6 +6,23 @@ export interface ImageInput {
   mimeType?: string;
 }
 
+/**
+ * A video attached to a message. Either the bytes are already here (`url` is a data: URL) or `load`
+ * fetches them on demand. What the platform says about the clip lets the brain refuse a huge one
+ * without downloading it.
+ */
+export interface VideoInput {
+  /** A data: URL, when the channel already has the clip. */
+  url?: string;
+  /** Downloads the clip. Stops and returns null past maxBytes, or when it can't be fetched. */
+  load?: (maxBytes: number) => Promise<Buffer | null>;
+  mimeType?: string;
+  /** Length in seconds, if the platform said. */
+  seconds?: number;
+  /** Size in bytes, if the platform said. */
+  bytes?: number;
+}
+
 /** A platform-agnostic incoming chat message. Every adapter converts to this shape. */
 export interface IncomingMessage {
   /** Which of your bots received this message. */
@@ -17,8 +34,11 @@ export interface IncomingMessage {
   userName: string;
   text: string;
   images: ImageInput[];
-  /** Video clips (data: URLs). The brain turns them into stills for the vision model. */
-  videos?: string[];
+  /**
+   * Video clips. Nothing is downloaded until the bot decides to answer: the brain then loads the
+   * clip and has a video model watch it, or falls back to stills plus a transcript (core/video.ts).
+   */
+  videos?: VideoInput[];
   isDirect: boolean;
   /** The bot was @mentioned or the message replies to the bot. */
   mentionsBot: boolean;

@@ -2,8 +2,10 @@ import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage } from "../core/types.ts";
-import { fetchAsDataUrl, splitMessage } from "./util.ts";
+import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
+
+const QQ_BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 
 /**
  * QQ adapter, using the official QQ Bot Open Platform (q.qq.com) API v2 over the
@@ -341,6 +343,7 @@ export class QQAdapter extends ChannelAdapter {
     }
 
     const images: ImageInput[] = [];
+    const videos: VideoInput[] = [];
     const notes: string[] = [];
     const attachments: any[] = Array.isArray(d.attachments) ? d.attachments : [];
     // Pictures inside a quoted message or a forwarded chat record come along too, after the message's own.
@@ -359,7 +362,7 @@ export class QQAdapter extends ChannelAdapter {
         const img = await fetchAsDataUrl(
           url,
           {
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+            "user-agent": QQ_BROWSER_UA,
             accept: "image/*,*/*;q=0.8",
           },
           { expectMime: String(a?.content_type ?? ""), via: `qq:${this.botId}` },
@@ -372,9 +375,16 @@ export class QQAdapter extends ChannelAdapter {
       } else if (attachmentKind === "image") {
         notes.push("[sent an image, but no URL came with it]");
       } else if (attachmentKind === "video") {
-        // Vision models take images; say a video arrived instead of pretending nothing did.
         notes.push(`[sent a video${fileHint(a)}]`);
-        if (logged++ < 3) console.log(`[qq:${this.botId}] media: video ${a?.content_type ?? "?"} (not downloaded)`);
+        // Fetched only if the bot answers; the same browser-like UA as pictures.
+        if (url) {
+          videos.push({
+            mimeType: String(a?.content_type ?? "") || undefined,
+            bytes: Number(a?.size) || undefined,
+            load: (max) => fetchBytes(url, { "user-agent": QQ_BROWSER_UA }, max, `qq:${this.botId}`),
+          });
+        }
+        if (logged++ < 3) console.log(`[qq:${this.botId}] media: video ${a?.content_type ?? "?"} via ${url ? safeHost(url) : "no url"}`);
       } else if (attachmentKind === "audio") {
         notes.push("[sent a voice message]");
         if (logged++ < 3) console.log(`[qq:${this.botId}] media: audio ${a?.content_type ?? "?"} (not downloaded)`);
@@ -416,6 +426,7 @@ export class QQAdapter extends ChannelAdapter {
       userName,
       text,
       images,
+      videos,
       isDirect,
       mentionsBot,
       addressesOthers: ctx.addressesOthers,

@@ -7,9 +7,13 @@
 import { FLATKEY_BASE_URL, FLATKEY_MODELS_URL, resolveFlatkeyBaseUrl } from "./why.ts";
 
 export interface ChatContentPart {
-  type: "text" | "image_url";
+  type: "text" | "image_url" | "video_url" | "input_audio";
   text?: string;
   image_url?: { url: string };
+  /** A clip as a data: URL. Flatkey hands it to video models (Gemini) as inline video. */
+  video_url?: { url: string };
+  /** Raw base64 audio and its format, OpenAI-style. */
+  input_audio?: { data: string; format: string };
 }
 
 export interface ChatMessage {

@@ -1,5 +1,5 @@
 import { speakableText, wantsVoice } from "./voice.ts";
-import { videoFrames } from "./video.ts";
+import { readVideo, videoPromptNote } from "./video.ts";
 import { chatTimezone, widgetCharacter } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
 /** Each follow-up answer multiplies the chance of the next one by this. */
@@ -546,21 +546,27 @@ export class Brain {
     const usedDocs = new Map<number, string>();
     for (const h of kbHits) usedDocs.set(h.docId, h.title);
 
-    // A video is not something a text model can watch. ffmpeg pulls stills out
-    // of it and those go to the ordinary vision model, so no provider has to
-    // accept video for this to work.
+    // A video: a short clip is watched whole by the video model, a long one becomes stills plus a
+    // transcript (core/video.ts). Only one clip per answer is read; video is expensive. A clip sent
+    // just before a question about it ("what's this?") comes in with the messages answered together.
     let videoNote = "";
-    if (msg.videos?.length && bot.features.vision) {
-      const reading = await videoFrames(msg.videos[0], 4);
-      if (reading.frames.length) {
-        msg.images.push(...reading.frames.map((url) => ({ url })));
-        const length = reading.seconds ? `${Math.round(reading.seconds)}s` : "a short clip";
-        videoNote =
-          `\n\n## Video\nThe user sent a video (${length}); ${reading.frames.length} stills from it, in time order, are attached. ` +
-          `Answer from the stills and say you looked at frames if it matters - never claim to have watched the moving video.`;
-      }
+    let stills: string[] = [];
+    const clip = msg.videos?.[0] ?? together.find((m) => m.videos?.length)?.videos?.[0];
+    if (clip && bot.video?.enabled) {
+      const guarded = this.effectiveSafeguard(bot).prompt;
+      const reading = await readVideo(
+        {
+          flatkey: this.d.flatkey,
+          recordUsage: (model, usage) => this.d.store.recordUsage(bot.id, "video", model, usage.promptTokens, usage.completionTokens),
+        },
+        bot,
+        clip,
+        msg.text,
+      );
+      stills = reading.frames;
+      videoNote = videoPromptNote(reading, bot, (t) => (guarded ? neutralizeUntrusted(t, { max: 6000 }) : t.slice(0, 6000)));
     }
-    const useVision = bot.features.vision && msg.images.length > 0;
+    const useVision = bot.features.vision && (msg.images.length > 0 || stills.length > 0);
     const model = useVision ? bot.models.vision : bot.models.chat;
     const feature = useVision ? "vision" : "chat";
 
@@ -612,7 +618,7 @@ export class Brain {
           }]
         : []),
       ...history.map((m) => toChatMessage(m, guard.prompt, chatTimezone(bot, msg.platform, msg.roomId))),
-      { role: "user", content: this.currentContent(bot, msg, useVision, guard.prompt) },
+      { role: "user", content: this.currentContent(bot, msg, useVision, guard.prompt, stills) },
     ];
 
     // In strict Q&A mode the bot answers from the knowledge base only, so no web search.
@@ -894,6 +900,7 @@ export class Brain {
       rules.push("When a question needs current or factual info you're unsure about, call web_search instead of guessing.");
     else if (!bot.knowledge.strict) rules.push("You can't browse the web right now; if asked for live info, say you can't check.");
     if (!bot.features.vision) rules.push("You can't see images right now; if someone sends one, say so kindly.");
+    if (!bot.video?.enabled) rules.push("You can't watch videos right now; if someone sends one, say so kindly.");
     else
       rules.push(
         "You can see images attached to a message. If a message carries a note that an image could not be downloaded, say the download failed and ask them to resend — never claim you are unable to view images at all.",
@@ -903,16 +910,18 @@ export class Brain {
     return parts.join("\n\n");
   }
 
-  private currentContent(bot: BotSettings, msg: IncomingMessage, useVision: boolean, safeguard: boolean): string | ChatContentPart[] {
+  /** The message as the model sees it. `stills` are frames from a video; they don't count toward the image limit. */
+  private currentContent(bot: BotSettings, msg: IncomingMessage, useVision: boolean, safeguard: boolean, stills: string[] = []): string | ChatContentPart[] {
     const said = safeguard ? neutralizeUntrusted(msg.text) : msg.text || "";
     const author = safeguard ? neutralizeUntrusted(msg.userName, { max: 80 }) : msg.userName;
     const label = `${author}: ${said || ""}`.trim();
-    if (!msg.images.length) return label;
+    if (!msg.images.length && !stills.length) return label;
     if (!useVision) return `${label} [sent ${msg.images.length} image(s) — you can't see images right now]`;
     const imgs = msg.images.slice(0, bot.limits.maxImagesPerMessage);
     return [
-      { type: "text", text: msg.text ? label : `${msg.userName} sent an image.` },
+      { type: "text", text: msg.text ? label : `${msg.userName} sent ${imgs.length ? "an image" : "a video"}.` },
       ...imgs.map((i) => ({ type: "image_url" as const, image_url: { url: i.url } })),
+      ...stills.map((url) => ({ type: "image_url" as const, image_url: { url } })),
     ];
   }
 }

@@ -85,3 +85,49 @@ export function splitMessage(text: string, max: number): string[] {
   if (rest) out.push(rest);
   return out;
 }
+
+/**
+ * Download a file (a video clip) up to maxBytes. Same private-host guard as images; stops reading
+ * as soon as the file is known to be too big, so a huge upload costs nothing but the headers.
+ * Returns null when it can't be fetched or is too large.
+ */
+export async function fetchBytes(
+  url: string,
+  headers: Record<string, string>,
+  maxBytes: number,
+  via = "",
+): Promise<Buffer | null> {
+  const label = via ? `[${via}]` : "";
+  try {
+    const parsed = new URL(url);
+    if (!/^https?:$/.test(parsed.protocol) || isPrivateHost(parsed.hostname)) {
+      console.log(`${label} file skipped: ${parsed.hostname} is private/reserved`);
+      return null;
+    }
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(60_000) });
+    if (!res.ok || !res.body) {
+      console.log(`${label} file download failed: HTTP ${res.status} from ${parsed.hostname}`);
+      return null;
+    }
+    const declared = Number(res.headers.get("content-length") ?? 0);
+    if (declared > maxBytes) {
+      console.log(`${label} file skipped: ${Math.round(declared / 1024 / 1024)}MB is over the ${Math.round(maxBytes / 1024 / 1024)}MB cap`);
+      await res.body.cancel().catch(() => {});
+      return null;
+    }
+    const parts: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        console.log(`${label} file skipped: over the ${Math.round(maxBytes / 1024 / 1024)}MB cap`);
+        return null;
+      }
+      parts.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(parts);
+  } catch (err) {
+    console.log(`${label} file download error: ${(err as Error).message?.slice(0, 120)}`);
+    return null;
+  }
+}
