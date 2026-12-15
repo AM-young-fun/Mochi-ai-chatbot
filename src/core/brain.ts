@@ -91,6 +91,16 @@ const HISTORY_TOOL: ToolDef = {
   },
 };
 
+const TIME_TOOL: ToolDef = {
+  type: "function",
+  function: {
+    name: "current_time",
+    description:
+      "What time it is now: UTC, the time zone this chat is set to, and the local time there. Use it whenever the answer depends on 'now' - how long ago something was said, whether a reminder is due, or what day it is in this chat.",
+    parameters: { type: "object", properties: {}, required: [] },
+  },
+};
+
 const MAX_TOOL_ROUNDS = 4;
 
 /**
@@ -573,13 +583,14 @@ export class Brain {
     const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote + videoNote;
     const messages: ChatMessage[] = [
       { role: "system", content: system },
-      ...history.map((m) => toChatMessage(m, guard.prompt)),
+      ...history.map((m) => toChatMessage(m, guard.prompt, chatTimezone(bot, msg.platform, msg.roomId))),
       { role: "user", content: this.currentContent(bot, msg, useVision, guard.prompt) },
     ];
 
     // In strict Q&A mode the bot answers from the knowledge base only, so no web search.
     const allowWeb = bot.features.search && !strict;
     const tools: ToolDef[] = [
+      TIME_TOOL,
       ...(bot.features.memory ? [HISTORY_TOOL] : []),
       ...(kbDocs ? [KNOWLEDGE_TOOL] : []),
       ...(allowWeb ? [SEARCH_TOOL] : []),
@@ -698,6 +709,14 @@ export class Brain {
             : call.function!.name === "cancel_scheduled_messages" ? await sc.toolCancel(bot, msg, args)
           : call.function!.name === "set_chat_timezone" ? await sc.toolSetTimezone(bot, msg, args)
             : sc.toolList(bot, msg);
+        } else if (call.function?.name === "current_time") {
+          const tz = chatTimezone(bot, msg.platform, msg.roomId);
+          output = JSON.stringify({
+            utc: new Date().toISOString(),
+            timezone: tz,
+            local: formatLocal(Date.now(), tz, true),
+            epoch_ms: Date.now(),
+          });
         } else if (call.function?.name === "tarot" && bot.features.tarot && tarotCalls < 3) {
           tarotCalls++;
           output = await this.drawTarot(bot, msg, call.function.arguments ?? "", images);
@@ -880,11 +899,14 @@ function formatHits(hits: KnowledgeHit[], safeguard = true): string {
     .join("\n\n");
 }
 
-function toChatMessage(m: StoredMessage, safeguard = true): ChatMessage {
+function toChatMessage(m: StoredMessage, safeguard = true, tz?: string): ChatMessage {
   if (m.isBot) return { role: "assistant", content: m.text };
   const name = safeguard ? neutralizeUntrusted(m.userName, { max: 80 }) : m.userName;
   const text = safeguard ? neutralizeUntrusted(m.text) : m.text;
-  return { role: "user", content: `${name}: ${text}${m.hasImage ? " [image]" : ""}` };
+  // A transcript without times makes "what happened first" unsolvable, and group
+  // memory drifts when two people's lines cannot be placed in time.
+  const stamp = tz && Number.isFinite(m.ts) ? `[${formatLocal(m.ts, tz, false)}] ` : "";
+  return { role: "user", content: `${stamp}${name}: ${text}${m.hasImage ? " [image]" : ""}` };
 }
 
 function hasProfile(p: Person): boolean {

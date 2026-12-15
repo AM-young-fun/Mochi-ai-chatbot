@@ -75,6 +75,7 @@ export class MemoryUpdater {
         user_id: m.isBot ? "BOT" : m.userId,
         name: m.isBot ? s.persona.name : m.userName || m.userId,
         text: m.text.slice(0, 600) + (m.hasImage ? " [image]" : ""),
+        at: m.ts,
       })),
     };
 

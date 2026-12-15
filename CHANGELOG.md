@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.2
+
+- **Time is part of the transcript:** each history line now starts with its local time in the chat's zone, and the memory pass receives each message's timestamp, so "who said what when" stops drifting.
+- **`current_time` tool:** the bot can ask for the current UTC time, the chat's time zone and the local time there, instead of guessing.
+
 ## 0.4.1
 
 - **Video, without a video model:** a clip in a chat is turned into a few stills with ffmpeg and those stills go to the bot's ordinary vision model (the Docker image now ships ffmpeg). No provider has to accept video; without ffmpeg the bot still gets the caption and the note that a video arrived. The custom channel already carries `video` entries; it now forwards the bytes to the brain too.
