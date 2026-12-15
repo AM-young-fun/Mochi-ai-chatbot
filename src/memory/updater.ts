@@ -9,7 +9,7 @@ const SYSTEM = `You maintain the long-term memory of a group-chat bot.
 Given the chat room's previous summary, the people's existing profiles, and new messages,
 return ONLY a JSON object:
 {
-  "room": { "summary": string (<= 4 sentences, what this room is about and what's been going on),
+  "room": { "summary": string (what this room has been about; format below),
             "recent_topics": string[] (<= 6 short topic labels, most recent first) },
   "people": [ { "user_id": string,
                 "name": string (only if they said what they're called or want to be called; otherwise ""),
@@ -17,6 +17,13 @@ return ONLY a JSON object:
                 "facts": string[] (durable facts THEY said about themselves: job, location, pets, plans, likes; <= 12),
                 "interests": string[] (<= 8) } ]
 }
+Summary format (the room summary must follow it exactly, three lines):
+开始时间 YYYYMMDD hhmmss，持续时间 MM分SS秒
+人物：A，B，C
+内容：A和B讨论了中午吃什么，C说下午要上课、午休得快点吃才能睡一觉。
+- Use input.start_time (the earliest message of this batch, already formatted YYYYMMDD hhmmss), input.duration (the span this batch covers) and input.participants (the people who spoke, in order).
+- 内容 names who said or did what, in the language the chat speaks. Keep it to the messages in this batch.
+
 Rules:
 - Merge with the existing profiles: keep still-true facts, update changed ones, drop trivia.
 - Only include facts a person stated about themselves. No guesses about health, religion, politics, sexuality or other sensitive traits.
@@ -62,12 +69,28 @@ export class MemoryUpdater {
     if (msgs.length === 0) return;
 
     const tz = chatTimezone(s, platform, roomId);
+    const stamps = msgs.map((m) => m.ts).filter((t) => Number.isFinite(t));
+    const first = stamps.length ? Math.min(...stamps) : Date.now();
+    const last = stamps.length ? Math.max(...stamps) : first;
+    const stem = (t: number) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      }).formatToParts(new Date(t));
+      const get = (kind: string) => parts.find((part) => part.type === kind)?.value ?? "";
+      return `${get("year")}${get("month")}${get("day")} ${get("hour")}${get("minute")}${get("second")}`;
+    };
+    const span = Math.max(0, Math.round((last - first) / 1000));
+    const duration = `${String(Math.floor(span / 60)).padStart(2, "0")}分${String(span % 60).padStart(2, "0")}秒`;
     const humanIds = [...new Set(msgs.filter((m) => !m.isBot).map((m) => m.userId))];
     const people = await this.store.getPeople(botId, platform, humanIds);
 
     const input = {
       now: formatLocal(Date.now(), tz, true),
       timezone: tz,
+      start_time: stem(first),
+      duration,
+      participants: [...new Set(msgs.filter((m) => !m.isBot).map((m) => m.userName || m.userId))],
       previous_room_summary: room?.summary ?? "",
       previous_topics: room?.recentTopics ?? [],
       people: people.map((p) => ({

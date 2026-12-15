@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.4
+
+- **Fixed summary shape:** a room summary is now asked for in three lines - start time (`YYYYMMDD hhmmss`), duration (`MM分SS秒`) and the people who spoke, followed by a 内容 line that attributes each thing to whoever said it. The memory pass computes the start time, span and participant list so the model only has to summarise the content.
+
 ## 0.4.3
 
 - **Time in the summary:** the memory pass now receives each message's local time in the chat's zone and the current time, and its instructions require relative times in the room summary ("Thursday evening Mei said …") instead of leaving everything undated.
