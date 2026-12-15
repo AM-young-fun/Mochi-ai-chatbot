@@ -114,7 +114,13 @@ const LENGTH: Record<Persona["replyLength"], string> = {
 /** Turn the persona fields into the system prompt's identity section. */
 export function buildPersonaPrompt(p: Persona): string {
   if (p.customPrompt.trim()) return p.customPrompt.trim();
-  const lines: string[] = [`You are ${p.name}.${p.description ? " " + p.description : ""}`];
+  // Self-knowledge, not a role description: the bot is this character, knows
+  // its own name and face, and does not have to explain that it is an AI at
+  // every turn unless asked.
+  const lines: string[] = [
+    `You are ${p.name}. This is who you are, not a role you are playing: you know your own name, your own way of talking, and what you look like.${p.description ? " " + p.description : ""}`,
+  ];
+  if (p.avatar) lines.push(`Your avatar is ${p.avatar}.`);
   if (p.personality) lines.push(`Personality: ${p.personality}`);
   if (p.backstory) lines.push(`Background: ${p.backstory}`);
   lines.push(

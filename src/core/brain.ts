@@ -1,6 +1,6 @@
 import { speakableText, wantsVoice } from "./voice.ts";
 import { videoFrames } from "./video.ts";
-import { chatTimezone } from "./bots.ts";
+import { chatTimezone, widgetCharacter } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
 /** Each follow-up answer multiplies the chance of the next one by this. */
 const FOLLOW_UP_DECAY = 0.6;
@@ -576,13 +576,41 @@ export class Brain {
     const quietNote = mayStayQuiet
       ? `\n\n## Before you speak\nNobody asked you anything directly just now` +
         (why === "name" ? " — they may be talking about you rather than to you" : "") +
-        `. Think first. Only reply if you're being asked something, or you have something genuinely useful, kind or fun to add to a topic you're part of. ` +
-        `If the talk is between other people, private, an argument, someone venting, or simply not interesting enough to join, stay out of it: ` +
-        `reply with exactly ${SKIP_LITERAL} and nothing else. Staying quiet is often the friendliest choice.`
+        `. You are a guest in this chat, not the host, and most messages between other people are not for you.\n` +
+        `Speak ONLY if one of these is true:\n` +
+        `- someone is asking you a question (even without @);\n` +
+        `- the conversation is clearly stuck on something only you can answer;\n` +
+        `- you were explicitly invited in ("what do you think, ${bot.persona.name}?").\n` +
+        `Otherwise stay out: two people talking to each other, plans, jokes, greetings, arguments, venting, ` +
+        `or a topic where you have nothing real to add. Your name coming up in passing does not make it your conversation. ` +
+        `When you do not speak, reply with exactly ${SKIP_LITERAL} and nothing else. Staying quiet is the normal answer here.`
       : "";
     const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote + videoNote;
+    // What the bot looks like: its avatar picture, when there is one. It is the
+    // bot's own face, not something the user sent, and the note says so.
+    let selfPicture: string | null = null;
+    if (useVision) {
+      const ch = widgetCharacter(bot);
+      const peek = ch?.peek ?? "";
+      if (peek) {
+        selfPicture = /^https?:\/\//.test(peek)
+          ? peek
+          : this.d.publicUrl
+            ? `${this.d.publicUrl.replace(/\/$/, "")}${peek.startsWith("/") ? "" : "/"}${peek}`
+            : null;
+      }
+    }
     const messages: ChatMessage[] = [
-      { role: "system", content: system },
+      { role: "system", content: system + (selfPicture ? `\n\n## Your own appearance\nA picture of you is attached as your face; it is yours, not something the user sent.` : "") },
+      ...(selfPicture
+        ? [{
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text: "[A picture of you - your own appearance. This is not a message from the user.]" },
+              { type: "image_url" as const, image_url: { url: selfPicture } },
+            ],
+          }]
+        : []),
       ...history.map((m) => toChatMessage(m, guard.prompt, chatTimezone(bot, msg.platform, msg.roomId))),
       { role: "user", content: this.currentContent(bot, msg, useVision, guard.prompt) },
     ];

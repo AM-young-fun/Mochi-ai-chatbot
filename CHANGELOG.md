@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.5
+
+- **Quieter in group chats:** when nobody addressed the bot, its instructions now say plainly that it is a guest, list the only three reasons to speak, and treat silence as the normal answer. Its name coming up in passing no longer counts as an invitation.
+- **Self-knowledge:** the persona prompt says who it is rather than describing a role, mentions its avatar, and when vision is on the bot's own character picture is attached as its face with a note that it is not a message from the user.
+
 ## 0.4.4
 
 - **Fixed summary shape:** a room summary is now asked for in three lines - start time (`YYYYMMDD hhmmss`), duration (`MM分SS秒`) and the people who spoke, followed by a 内容 line that attributes each thing to whoever said it. The memory pass computes the start time, span and participant list so the model only has to summarise the content.
