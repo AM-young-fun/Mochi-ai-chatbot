@@ -2,13 +2,13 @@
 title: "AI Chatbot for Small Business You Host Yourself"
 description: "An AI chatbot for small business can run on your own server. Here is what Mochi answers from your docs, where it can talk, and what you actually pay."
 published: "2026-12-01"
-updated: "2026-12-01"
+updated: "2026-12-16"
 keywords: ["ai chatbot for small business","small business chatbot","ai chatbot for business"]
 ---
 
 An AI chatbot for small business is a bot that can answer the questions you already field every day: your hours, your prices, what you offer, and how to get in touch. Many options are hosted services you install on a website and pay a monthly plan for. You can also host one yourself.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot on a [website chatbot widget](/blog/chatbot-widget), and in [Slack](/blog/ai-chatbot-for-slack), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot). It can answer from a [knowledge base](/blog/knowledge-base-chatbot) you upload, and keep a [memory](/blog/ai-chatbot-with-memory) you can inspect. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains what those bills are and how to cap them.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot on a [website chatbot widget](/blog/chatbot-widget), and in [Slack](/blog/ai-chatbot-for-slack), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or [WhatsApp](/blog/whatsapp-ai-chatbot). It can answer from a [knowledge base](/blog/knowledge-base-chatbot) you upload, and keep a [memory](/blog/ai-chatbot-with-memory) you can inspect. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day. The [AI chatbot pricing](/blog/ai-chatbot-pricing) post explains what those bills are and how to cap them.
 
 ## What an AI chatbot for small business usually is
 
@@ -26,13 +26,13 @@ The same bot can talk where people already are:
 
 - A [website chatbot widget](/blog/chatbot-widget) on a site you control. The widget can show an animated LivLiv character (Mochi by default).
 - [Slack](/blog/ai-chatbot-for-slack), if your team already works there.
-- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or [WhatsApp](/blog/whatsapp-ai-chatbot), if those are the rooms that matter. [LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard itself is available in English, Chinese, Japanese and Portuguese.
 
 Mochi also remembers people and conversations, per person and per room. In the **Memory** tab you can see what was written down, forget a person or a room, and download or import a backup. Channel tokens and the Flatkey key are not included in that backup. The [AI chatbot with memory](/blog/ai-chatbot-with-memory) post explains how that store works. You can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget.
 
-Image reading and web search are optional. Under **Models & abilities** you can turn either off if you want the bot to stay closer to your documents.
+Image reading and web search are optional. Under **Models & abilities** you can turn either off if you want the bot to stay closer to your documents. If customers send short clips, such as a product that arrived damaged, Mochi can also watch [videos people send](/blog/video-understanding-ai) on its chat channels before it replies.
 
 This is more setup than signing up for a hosted widget. You install Mochi, bind a Flatkey key, and keep a process running. The [setup guide]({{guide}}) covers a one-line install on your computer. The [tutorial video]({{tutorial}}) walks through the same path.
 
@@ -50,7 +50,7 @@ This is not an offline, on-device model. Memory, knowledge and settings stay on 
 
 ## What this setup does not include
 
-The documented product is the bot, the dashboard, the knowledge base, the memory, and the channels listed above. This post does not describe appointment booking, payment collection, a CRM connection, a ticket queue, or a live person taking over the chat inside Mochi. It also does not cover WhatsApp, phone, Instagram, Messenger or Microsoft Teams. If those are required on day one, use a tool that ships them.
+The documented product is the bot, the dashboard, the knowledge base, the memory, and the channels listed above. This post does not describe appointment booking, payment collection, a CRM connection, a ticket queue, or a live person taking over the chat inside Mochi. It can talk on [WhatsApp](/blog/whatsapp-ai-chatbot) through Meta's official Cloud API, but WhatsApp only allows free-form messages to someone who wrote to the number in the last 24 hours, so it is not a tool for outbound campaigns. It does not cover phone, Instagram, Messenger or Microsoft Teams. If those are required on day one, use a tool that ships them.
 
 You also create your own connections: a widget snippet on your site, or app tokens for Slack and the other channels. That takes more time than approving a hosted app. The tradeoff is that you can read the [code]({{github}}), keep the data on your server, and decide which model writes the replies.
 
@@ -60,7 +60,7 @@ You also create your own connections: a widget snippet on your site, or app toke
 2. Bind your [Flatkey]({{flatkey}}) key.
 3. Click **New bot** or use the first bot. In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset.
 4. Add your hours, prices, policies or help docs in **Knowledge base**. If the bot should stay inside those files, turn on **Only answer from the knowledge base**. Check questions in **Test retrieval** and **Playground**.
-5. Open **Channels**. Add a [website chatbot widget](/blog/chatbot-widget) if visitors come to your site, and add [Slack](/blog/ai-chatbot-for-slack) or another channel if your team or customers already talk there.
+5. Open **Channels**. Add a [website chatbot widget](/blog/chatbot-widget) if visitors come to your site, and add [Slack](/blog/ai-chatbot-for-slack), [WhatsApp](/blog/whatsapp-ai-chatbot) or another channel if your team or customers already talk there.
 6. Set a **daily token budget**, then send a few real questions and read the answers before you leave the bot on a public page or in a busy room.
 
 If a label in a chat platform's settings changes, trust the Channels page in the dashboard over a blog post.
@@ -74,7 +74,10 @@ No. You install Mochi, bind a Flatkey key, add your documents, and follow the ch
 Not with Mochi. There is no Mochi subscription. You pay for model usage on Flatkey, for hosting if the bot should stay online, and for any quota the chat platform itself counts.
 
 **Can it live on my website and in Slack at the same time?**
-Yes. The same bot can use the website widget and Slack, and can also join Discord, Telegram, QQ or LINE. Connect each channel in **Channels**.
+Yes. The same bot can use the website widget and Slack, and can also join Discord, Telegram, QQ, LINE or WhatsApp. Connect each channel in **Channels**.
+
+**Can it answer customers on WhatsApp?**
+Yes. Mochi connects to WhatsApp through Meta's official Cloud API, and the [WhatsApp AI chatbot](/blog/whatsapp-ai-chatbot) post walks through the setup. WhatsApp needs a public HTTPS address, and free-form replies only reach someone who wrote to the number in the last 24 hours.
 
 **Will it run if my computer is off?**
 Not if Mochi is only running on that computer. Put it on a server if the bot should stay online all day. The [deploy page]({{deploy}}) lists the options.
