@@ -2,13 +2,13 @@
 title: "Event Chatbot That Answers Attendees From Your Schedule"
 description: "An event chatbot answers attendees from your schedule and event details. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-17"
 keywords: ["event chatbot","ai event chatbot","event chatbot for attendees","conference chatbot","attendee chatbot"]
 ---
 
 An event chatbot answers attendee questions from the event information you already publish: the schedule, venue and parking notes, what to bring, and the rules for the day. People ask the same things late at night before doors open, and a small organizing team cannot answer every message. Many tools sold for this job also sell tickets or take payments. You can also host a narrower bot yourself, if the job is answering from event details you control.
 
-[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot in a [website chatbot widget](/blog/chatbot-widget), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot). It answers from a [knowledge base](/blog/knowledge-base-chatbot) you upload. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
+[Mochi]({{github}}) is a free, open source (MIT) AI chatbot you run on your own computer or a server. You set it up from a web dashboard and can put the same bot in a [website chatbot widget](/blog/chatbot-widget), [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) or [WhatsApp](/blog/whatsapp-ai-chatbot). It answers from a [knowledge base](/blog/knowledge-base-chatbot) you upload. Model replies come from [Flatkey]({{flatkey}}), Mochi's only model provider. The software has no subscription fee. You pay for model usage, and for hosting if you want the bot online all day.
 
 ## What an event chatbot should do
 
@@ -31,9 +31,10 @@ The same event chatbot can live where attendees already look:
 - A [website chatbot widget](/blog/chatbot-widget) on the event page, limited to your domains under **Allowed sites**.
 - [Discord](/blog/discord-ai-chatbot) or [Telegram](/blog/telegram-ai-chatbot), if the event has a community server or group. In a Telegram group, turn Group Privacy off if the bot should remember the room, then remove the bot and add it again.
 - [Slack](/blog/ai-chatbot-for-slack), if a volunteer or crew team uses it. Slack uses Socket Mode, so a public URL is not required.
-- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the chats that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the chats that matter.
+- [WhatsApp](/blog/whatsapp-ai-chatbot), through Meta's official Cloud API, if attendees already message a WhatsApp number.
 
-Mochi does not document WhatsApp, SMS, Instagram, Messenger, or Microsoft Teams. If attendee support depends on those channels, this is not that product.
+[LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server. WhatsApp only allows free-form messages to someone who wrote to the number in the last 24 hours, so it is not a tool for outbound campaigns. Mochi does not document SMS, Instagram, Messenger, or Microsoft Teams. If attendee support depends on those channels, this is not that product.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard is available in English, Chinese, Japanese and Portuguese.
 
