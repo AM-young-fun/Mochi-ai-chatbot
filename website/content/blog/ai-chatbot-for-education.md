@@ -2,7 +2,7 @@
 title: "AI Chatbot for Education From Your Course Materials"
 description: "An AI chatbot for education answers from your course materials. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-04"
-updated: "2026-12-04"
+updated: "2026-12-17"
 keywords: ["ai chatbot for education","education chatbot","chatbot for education","course materials chatbot","ai chatbot for online courses"]
 ---
 
@@ -32,8 +32,11 @@ The same bot can talk where the class already is:
 
 - [Discord](/blog/discord-ai-chatbot) or [Telegram](/blog/telegram-ai-chatbot), if that is the course server or group. In a Telegram group, turn Group Privacy off if the bot should remember the room, then remove the bot and add it again.
 - [Slack](/blog/ai-chatbot-for-slack), if the cohort already works there. Slack uses Socket Mode, so a public URL is not required.
-- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter.
+- [WhatsApp](/blog/whatsapp-ai-chatbot), through Meta's official Cloud API, if students already message a WhatsApp number.
 - A [website chatbot widget](/blog/chatbot-widget) on a course page, limited to your domains under **Allowed sites**.
+
+[LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard is available in English, Chinese, Japanese and Portuguese.
 
