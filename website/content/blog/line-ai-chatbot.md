@@ -2,7 +2,7 @@
 title: "LINE AI Chatbot for Your Official Account"
 description: "A LINE AI chatbot can live on your Official Account without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup involves."
 published: "2026-11-25"
-updated: "2026-12-03"
+updated: "2026-12-17"
 keywords: ["line ai chatbot","line chatbot","line bot","line official account chatbot","line messaging api"]
 ---
 
@@ -20,7 +20,7 @@ Mochi is not a ready-made Official Account you search for and add. You host the 
 
 ## What you need before you connect LINE
 
-LINE is the only Mochi channel that needs a public HTTPS address. LINE pushes events to a webhook on your server. There is no socket to keep open the way Slack's Socket Mode works, so a machine that is only on localhost cannot receive those webhooks unless you add a public HTTPS tunnel.
+LINE needs a public HTTPS address, and so does [WhatsApp](/blog/whatsapp-ai-chatbot). LINE pushes events to a webhook on your server. There is no socket to keep open the way Slack's Socket Mode works, so a machine that is only on localhost cannot receive those webhooks unless you add a public HTTPS tunnel.
 
 You need three things:
 
