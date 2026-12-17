@@ -2,7 +2,7 @@
 title: "WhatsApp AI Chatbot You Connect Through the Cloud API"
 description: "A WhatsApp AI chatbot answers on a business number through the official Cloud API. Here is how to set one up with Mochi, what it costs, and WhatsApp limits."
 published: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-17"
 keywords: ["whatsapp ai chatbot","whatsapp chatbot","whatsapp bot","ai chatbot for whatsapp","whatsapp ai bot"]
 ---
 
@@ -53,13 +53,18 @@ Mochi answers Meta's webhook check, checks the signature on every delivery with 
 |---|---|
 | Text | Both ways. Long replies are split at 4096 characters. |
 | Pictures | Incoming pictures and their captions go to the vision model. Reply pictures are uploaded to Meta and sent by id. |
-| Voice messages, video, stickers, files, locations | Arrive as text notes. Mochi has no speech-to-text, so it cannot listen to a voice message. |
+| Videos | Watched when the bot answers. A short clip goes whole to a video model, picture and sound; a longer clip is read from a few stills plus a transcript of its sound. See [video understanding AI](/blog/video-understanding-ai). |
+| Voice messages, stickers, files, locations | Arrive as text notes. Mochi has no speech-to-text, so it cannot listen to a voice message. |
 | Voice replies | Sent as an mp3 audio message after the text, if you turn voice replies on. |
 | Read receipts and typing | The message gets blue ticks and "typing..." while the model thinks. |
 | Groups | Only groups made through Meta's Groups API, where the business number creates the group and people join by invite link. |
 | History | None. The Cloud API has no history endpoint, so Mochi only has messages the bot received. |
 
 In a group, the sender is the participant, and the bot treats replies to it and @-mentions of its number as addressed to it.
+
+Customers often send a short video instead of describing a problem, such as a product that arrived damaged or an error on a screen. On WhatsApp, Mochi can [watch videos people send](/blog/video-understanding-ai) before it replies.
+
+The clip is only downloaded when the bot decides to answer, and only one clip is read per answer. A clip up to 60 seconds by default goes whole to the video model (gemini-3.5-flash on Flatkey by default), which watches the picture, listens to the sound and describes what happens. A longer clip, or one the video model refuses, is read from up to 6 stills plus a transcript of its sound, and only the first 300 seconds by default. A clip over 20 MB by default is not downloaded, and the bot asks for a shorter clip or a screenshot if it matters. These limits are set per bot under **Models & abilities**, then **Videos**. If you run Mochi without Docker, longer clips need ffmpeg.
 
 ## The 24-hour rule and scheduled messages
 
@@ -85,6 +90,9 @@ No. The number registered to the Cloud API can't also be on the WhatsApp or What
 
 **Can the bot understand voice messages?**
 No. Mochi has no speech-to-text, so voice messages arrive as text notes. It can send voice replies as mp3 audio if you turn voice replies on.
+
+**Can the bot watch a video someone sends on WhatsApp?**
+Yes. A video sent on WhatsApp is watched when the bot answers: a short clip whole, with its sound, and a longer clip from stills and a transcript. Video reading can be turned off per bot, and with no video model set the bot reads stills only.
 
 **Can the bot message someone first?**
 Only within WhatsApp's rules. Free-form messages only reach someone who wrote in the last 24 hours, so a scheduled message to a quiet chat is refused.
