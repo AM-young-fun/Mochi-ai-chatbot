@@ -2,7 +2,7 @@
 title: "AI Documentation Assistant You Host Yourself"
 description: "An AI documentation assistant answers from your product docs. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-03"
-updated: "2026-12-03"
+updated: "2026-12-17"
 keywords: ["ai documentation assistant","documentation assistant","ai chatbot for documentation","documentation chatbot","technical documentation chatbot"]
 ---
 
@@ -29,7 +29,7 @@ Replies are not guaranteed to cite a filename in the chat. What you can inspect 
 The same bot can talk where readers already ask:
 
 - A [website chatbot widget](/blog/chatbot-widget) on your documentation site, limited to your domains under **Allowed sites**.
-- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), or [LINE](/blog/line-ai-chatbot), if that is where the community asks product questions. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot), or [WhatsApp](/blog/whatsapp-ai-chatbot) (through Meta's official Cloud API), if that is where the community asks product questions. [LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard is available in English, Chinese, Japanese and Portuguese. You can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget, which helps when a public docs bot should not share an internal handbook.
 
