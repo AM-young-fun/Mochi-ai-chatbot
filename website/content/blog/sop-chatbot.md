@@ -2,7 +2,7 @@
 title: "SOP Chatbot That Answers Staff From Your Procedures"
 description: "An SOP chatbot answers staff from your written procedures. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-08"
-updated: "2026-12-08"
+updated: "2026-12-17"
 keywords: ["sop chatbot","sop ai chatbot","chatbot for sops","staff sop chatbot","sop chatbot for staff"]
 ---
 
@@ -34,10 +34,11 @@ The same SOP chatbot can live where the team already talks:
 
 - [Slack](/blog/ai-chatbot-for-slack), if that is the workplace chat. Slack uses Socket Mode, so a public URL is not required.
 - [Discord](/blog/discord-ai-chatbot) or [Telegram](/blog/telegram-ai-chatbot), if a shift or a crew already uses that room. In a Telegram group, turn Group Privacy off if the bot should remember the room, then remove the bot and add it again.
-- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [QQ](/blog/qq-ai-chatbot) or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter.
+- [WhatsApp](/blog/whatsapp-ai-chatbot), through Meta's official Cloud API, if staff already message a WhatsApp number.
 - A [website chatbot widget](/blog/chatbot-widget) on an internal page, limited to your domains under **Allowed sites**.
 
-Mochi does not document WhatsApp, SMS, Instagram, Messenger, or Microsoft Teams. If the shift plan depends on those channels, this is not that product.
+[LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server. WhatsApp only allows free-form messages to someone who wrote to the number in the last 24 hours, so it is not a tool for outbound campaigns. Mochi does not document SMS, Instagram, Messenger, or Microsoft Teams. If the shift plan depends on those channels, this is not that product.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard is available in English, Chinese, Japanese and Portuguese.
 
