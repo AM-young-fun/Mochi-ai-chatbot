@@ -2,7 +2,7 @@
 title: "Internal Chatbot You Host for Your Team's Docs"
 description: "An internal chatbot answers your team's questions from your own documents. Here is how to set one up with Mochi, what it costs, and what it does not do."
 published: "2026-12-02"
-updated: "2026-12-02"
+updated: "2026-12-17"
 keywords: ["internal chatbot","internal knowledge chatbot","employee chatbot","chatbot for internal documents"]
 ---
 
@@ -25,7 +25,7 @@ Start with the questions your team already asks. Put the answers in files the bo
 The same bot can talk where the team already is:
 
 - [Slack](/blog/ai-chatbot-for-slack), if that is your workplace chat. Slack uses Socket Mode, so a public URL is not required.
-- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), or [LINE](/blog/line-ai-chatbot), if those are the rooms that matter. LINE is the only Mochi channel that needs a public HTTPS webhook.
+- [Discord](/blog/discord-ai-chatbot), [Telegram](/blog/telegram-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot), or [WhatsApp](/blog/whatsapp-ai-chatbot) (through Meta's official Cloud API), if those are the rooms that matter. [LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 - A [website chatbot widget](/blog/chatbot-widget), limited to your domains under **Allowed sites**, if you want it on an internal site you control.
 
 In **Persona**, set the name, greeting, tone and rules, and pick the Q&A / support preset when the job is answering from documents. The dashboard itself is available in English, Chinese, Japanese and Portuguese. You can run more than one bot on the same install, each with its own persona, knowledge, channels, memory, models and daily budget, which helps when one team should not share another team's documents.
@@ -72,7 +72,7 @@ No. A page import has to be a public URL. For an intranet or private wiki, expor
 No. Knowledge and memory stay on your server, but Mochi sends the conversation, including matching passages, to Flatkey to get a reply.
 
 **Can I use Microsoft Teams?**
-No. Mochi can live in Slack, Discord, Telegram, QQ, LINE, and a website widget. It does not cover Microsoft Teams.
+No. Mochi can live in Slack, Discord, Telegram, QQ, LINE, WhatsApp, and a website widget. It does not cover Microsoft Teams.
 
 **What do we pay for?**
 The software is free under the MIT license. You pay for model usage on Flatkey, and for hosting if you use a server. New Flatkey accounts get $1 in free credit. You can cap usage with a daily token budget.
