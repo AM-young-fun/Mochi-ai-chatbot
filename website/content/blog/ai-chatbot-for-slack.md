@@ -2,7 +2,7 @@
 title: "AI Chatbot for Slack Without a Bot Subscription"
 description: "An AI chatbot for Slack can live in your workspace without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup involves."
 published: "2026-11-24"
-updated: "2026-12-01"
+updated: "2026-12-17"
 keywords: ["ai chatbot for slack","slack chatgpt bot","slack chatbot","slack ai bot","slack ai chatbot"]
 ---
 
@@ -83,7 +83,7 @@ No. Mochi uses Slack Socket Mode, so Slack does not need to reach a public Reque
 Not with this setup. Slack says apps that use Socket Mode are not currently allowed in the public Slack Marketplace.
 
 **Can the same bot also talk in Telegram, Discord, QQ, LINE or on a website?**
-Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Discord](/blog/discord-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts. LINE is the only Mochi channel that needs a public HTTPS webhook.
+Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Discord](/blog/discord-ai-chatbot), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts, or the [WhatsApp AI chatbot](/blog/whatsapp-ai-chatbot) post. [LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 
 **Will it run if my computer is off?**
 Not if Mochi is only running on that computer. Put it on a server if the bot should stay online all day. The [deploy page]({{deploy}}) lists the options.
