@@ -2,7 +2,7 @@
 title: "Discord AI Chatbot You Host on Your Own Server"
 description: "A Discord AI chatbot can live in your server without a bot subscription. Here is how to set one up with Mochi, what it costs, and what setup actually involves."
 published: "2026-11-19"
-updated: "2026-12-11"
+updated: "2026-12-17"
 keywords: ["discord ai chatbot","discord ai bot","ai chatbot for discord","self-hosted ai chatbot","discord chatgpt bot"]
 ---
 
@@ -28,7 +28,7 @@ You need three things:
 
 The dashboard verifies the token with Discord before saving it, then starts the bot. You can pause and resume the channel with a toggle. If you also want an avatar on the Discord bot, upload it in Discord's developer portal under Bot. When you change the bot's public description in Mochi, that description is pushed to the Discord application description.
 
-You can connect Discord while trying Mochi on your own computer. In that case the bot is only in the server while the computer is on. LINE and the website widget need a public HTTPS address. The [deploy page]({{deploy}}) explains what a host needs if you want the bot online all day, and the [LINE AI chatbot](/blog/line-ai-chatbot) post covers that webhook.
+You can connect Discord while trying Mochi on your own computer. In that case the bot is only in the server while the computer is on. LINE, WhatsApp and the website widget need a public HTTPS address. The [deploy page]({{deploy}}) explains what a host needs if you want the bot online all day, and the [LINE AI chatbot](/blog/line-ai-chatbot) post covers that webhook.
 
 ## How to set up a Discord AI chatbot
 
@@ -82,7 +82,7 @@ Not if Mochi is only running on that computer. Put it on a server if the Discord
 Yes. Mochi can join Discord in DMs or in a server.
 
 **Can the same bot also talk in Telegram, Slack, QQ, LINE or on a website?**
-Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts. LINE is the only Mochi channel that needs a public HTTPS webhook.
+Yes. Connect another channel in **Channels**. Setup for each one is in the [Telegram](/blog/telegram-ai-chatbot), [Slack](/blog/ai-chatbot-for-slack), [QQ](/blog/qq-ai-chatbot), [LINE](/blog/line-ai-chatbot) and [website widget](/blog/chatbot-widget) posts, or the [WhatsApp AI chatbot](/blog/whatsapp-ai-chatbot) post. [LINE](/blog/line-ai-chatbot) and [WhatsApp](/blog/whatsapp-ai-chatbot) both need a public HTTPS webhook, because those platforms deliver messages to your server.
 
 **Is the conversation private?**
 Memory stays on your server. Replies still go through Flatkey, so the model provider sees the messages it answers.
