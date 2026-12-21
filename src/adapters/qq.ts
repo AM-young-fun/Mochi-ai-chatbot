@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 const QQ_BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
@@ -344,6 +345,7 @@ export class QQAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const files: FileInput[] = [];
     const notes: string[] = [];
     const attachments: any[] = Array.isArray(d.attachments) ? d.attachments : [];
     // Pictures inside a quoted message or a forwarded chat record come along too, after the message's own.
@@ -390,7 +392,19 @@ export class QQAdapter extends ChannelAdapter {
         if (logged++ < 3) console.log(`[qq:${this.botId}] media: audio ${a?.content_type ?? "?"} (not downloaded)`);
       } else if (attachmentKind === "file") {
         notes.push(`[sent a file${fileHint(a)}]`);
-        if (logged++ < 3) console.log(`[qq:${this.botId}] media: file ${a?.content_type ?? "?"} (not downloaded)`);
+        const name = String(a?.filename ?? a?.file_name ?? a?.name ?? "");
+        const type = String(a?.content_type ?? "") || undefined;
+        const readable = Boolean(url) && isReadableDocument(name, type);
+        // Fetched only if the bot answers; the same browser-like UA as pictures.
+        if (readable) {
+          files.push({
+            name: name || "document.pdf",
+            mimeType: type,
+            bytes: Number(a?.size) || undefined,
+            load: (max) => fetchBytes(url, { "user-agent": QQ_BROWSER_UA }, max, `qq:${this.botId}`),
+          });
+        }
+        if (logged++ < 3) console.log(`[qq:${this.botId}] media: file ${a?.content_type ?? "?"}${readable ? "" : " (not downloaded)"}`);
       } else if (logged++ < 3) {
         console.log(`[qq:${this.botId}] media: skipped attachment ${JSON.stringify(a).slice(0, 160)}`);
       }
@@ -427,6 +441,7 @@ export class QQAdapter extends ChannelAdapter {
       text,
       images,
       videos,
+      files,
       isDirect,
       mentionsBot,
       addressesOthers: ctx.addressesOthers,

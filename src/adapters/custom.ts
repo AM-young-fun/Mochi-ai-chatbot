@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { BotReply, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { BotReply, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, sniffImageMime } from "./util.ts";
 
 /**
@@ -18,7 +19,7 @@ import { fetchAsDataUrl, fetchBytes, sniffImageMime } from "./util.ts";
  *   Mochi → bridge   send image      { type: "image", chat, image: { name, mimeType, data, url? }, replyTo? }
  *   Mochi → bridge   send audio      { type: "audio", chat, audio: { name, mimeType, data, voice }, replyTo? }
  *   Mochi → bridge   send video      { type: "video", chat, video: { name, mimeType, data, url? }, replyTo? }
- *   bridge → Mochi   callback        { type: "message", id, chat, sender, text?, images?, audio?, video?, ... }
+ *   bridge → Mochi   callback        { type: "message", id, chat, sender, text?, images?, audio?, video?, files?, ... }
  *                                    { type: "ping" }
  */
 
@@ -28,6 +29,7 @@ const MAX_SKEW_MS = 5 * 60_000;
 const MAX_IMAGES_IN = 4;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
+const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_MEDIA_IN = 4;
 
 /** A file in the protocol: inline base64, or a URL. Same shape for images, audio and video, both ways. */
@@ -84,6 +86,8 @@ export interface CustomInbound {
   audio?: (CustomMedia & { transcript?: string })[];
   /** Video clips. Mochi has a video model watch a short clip, or reads stills plus a transcript of a long one. */
   video?: (CustomMedia & { caption?: string })[];
+  /** Documents (PDF, Word .docx, text). Give each a `name` with its extension, or a mimeType. Mochi reads the text when it answers. */
+  files?: (CustomMedia & { caption?: string })[];
   /** The bot was @-mentioned or replied to. Defaults to true in a dm and false in a group. */
   mentionsBot?: boolean;
   /** The message is aimed at someone else (it mentions or replies to another person). */
@@ -311,6 +315,7 @@ export class CustomAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const files: FileInput[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
       const got = await this.readImage(img);
@@ -328,6 +333,13 @@ export class CustomAdapter extends ChannelAdapter {
       const got = this.readVideo(v);
       if (got) videos.push(got);
     }
+    for (const f of (Array.isArray(p.files) ? p.files : []).slice(0, MAX_MEDIA_IN)) {
+      const caption = String(f?.caption ?? "").trim();
+      const name = String(f?.name ?? "").trim().slice(0, 120);
+      notes.push(`[sent a file${name ? ` (${name})` : describeMedia(f)}]${caption ? ` ${caption}` : ""}`);
+      const got = this.readFile(f);
+      if (got) files.push(got);
+    }
     return {
       botId: this.botId,
       platform: "custom",
@@ -338,6 +350,7 @@ export class CustomAdapter extends ChannelAdapter {
       text: [quoteLine, text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      files,
       isDirect,
       // The bridge's own flags win; otherwise work it out from mentions and the quote.
       mentionsBot: p.mentionsBot ?? (isDirect || tagsBot || quoteIsBot),
@@ -360,6 +373,23 @@ export class CustomAdapter extends ChannelAdapter {
     if (v?.url) {
       const url = String(v.url);
       return { load: (max) => fetchBytes(url, {}, max, `custom:${this.botId}`), mimeType, seconds };
+    }
+    return null;
+  }
+
+  /** A document to load on demand, when Mochi can read its kind: inline base64 or a URL. */
+  private readFile(f: CustomMedia | undefined): FileInput | null {
+    const mimeType = f?.mimeType ? String(f.mimeType) : undefined;
+    const name = String(f?.name ?? "").trim().slice(0, 120) || "document";
+    if (!isReadableDocument(f?.name, mimeType)) return null;
+    if (f?.data) {
+      const buf = Buffer.from(String(f.data), "base64");
+      if (!buf.length || buf.length > MAX_FILE_BYTES) return null;
+      return { name, mimeType, bytes: buf.length, load: async (max) => (buf.length <= max ? buf : null) };
+    }
+    if (f?.url) {
+      const url = String(f.url);
+      return { name, mimeType, load: (max) => fetchBytes(url, {}, max, `custom:${this.botId}`) };
     }
     return null;
   }

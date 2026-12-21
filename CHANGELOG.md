@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Reading documents:** PDFs, Word (`.docx`) and text files sent on Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel (new `files` field) are now read when the bot answers, so it can summarize them or answer questions about them. The text is pulled out on the server, so a normal PDF costs only its text's tokens; a scanned PDF is read by a document model (default `gemini-3.5-flash`). The document stays with the chat for 30 minutes for follow-up questions. Size, characters per reply and model are set per bot under Models & abilities → Documents. Document-model calls show as `document` in usage.
 - **Video understanding:** videos sent on Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel are now watched when the bot answers. A short clip goes whole to a video model (default `gemini-3.5-flash` on Flatkey, picture and sound); a longer one becomes stills for the vision model plus a transcript of its sound. The result feeds the normal reply. Clips are only downloaded when the bot answers, and size, length and model are set per bot under Models & abilities → Videos. Video-model calls show as `video` in usage.
 
 ## 0.4.5

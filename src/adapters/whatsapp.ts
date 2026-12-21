@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -48,7 +49,7 @@ interface WaMessage {
   text?: { body?: string };
   image?: { id?: string; mime_type?: string; caption?: string };
   video?: { id?: string; mime_type?: string; caption?: string };
-  document?: { filename?: string; caption?: string };
+  document?: { id?: string; mime_type?: string; filename?: string; caption?: string };
   location?: { name?: string; address?: string; latitude?: number; longitude?: number };
   context?: { from?: string; id?: string };
   reaction?: unknown;
@@ -188,6 +189,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const files: FileInput[] = [];
     const notes: string[] = [];
     let text = "";
     switch (m.type) {
@@ -218,6 +220,10 @@ export class WhatsAppAdapter extends ChannelAdapter {
       case "document":
         text = m.document?.caption ?? "";
         notes.push(`[sent a file${m.document?.filename ? ` (${m.document.filename})` : ""}]`);
+        if (m.document?.id && isReadableDocument(m.document.filename, m.document.mime_type)) {
+          const mediaId = m.document.id;
+          files.push({ name: m.document.filename || "document", mimeType: m.document.mime_type, load: (max) => this.downloadMedia(mediaId, max) });
+        }
         break;
       case "location": {
         const l = m.location ?? {};
@@ -249,6 +255,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
       text: [text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      files,
       isDirect,
       mentionsBot: isDirect || tagsBot,
       addressesOthers: !isDirect && !tagsBot && tagsOther,

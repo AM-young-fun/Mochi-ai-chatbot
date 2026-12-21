@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import bolt from "@slack/bolt";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes } from "./util.ts";
 
 const { App, LogLevel } = bolt;
@@ -59,6 +60,7 @@ export class SlackAdapter extends ChannelAdapter {
       const images: ImageInput[] = [];
       const notes: string[] = [];
       const videos: VideoInput[] = [];
+      const docs: FileInput[] = [];
       const files: any[] = Array.isArray(m.files) ? m.files : [];
       for (const f of files) {
         const mimetype = String(f.mimetype ?? "").toLowerCase();
@@ -78,8 +80,19 @@ export class SlackAdapter extends ChannelAdapter {
           continue;
         }
         if (!isImage) {
-          const name = String(f.name ?? f.title ?? filetype ?? "file").slice(0, 40);
+          const fullName = String(f.name ?? f.title ?? (filetype ? `file.${filetype}` : "file"));
+          const name = fullName.slice(0, 80);
           notes.push(`[sent a file (${name})]`);
+          if (url && isReadableDocument(fullName.includes(".") ? fullName : `file.${filetype}`, mimetype)) {
+            // Slack files need the bot token; fetched only if the bot answers.
+            docs.push({
+              name: fullName.includes(".") ? fullName : `${fullName}.${filetype}`,
+              mimeType: mimetype || undefined,
+              bytes: Number(f.size) || undefined,
+              load: (max) => fetchBytes(url, { authorization: `Bearer ${this.botToken}`, "user-agent": "mochi-ai-chatbot/0.2" }, max, `slack:${this.botId}`),
+            });
+            continue;
+          }
           console.log(`[slack:${this.botId}] file ${filetype || mimetype || "?"} (not an image, not downloaded)`);
           continue;
         }
@@ -108,6 +121,7 @@ export class SlackAdapter extends ChannelAdapter {
         text: [text.replace(new RegExp(`<@${this.botUserId}>`, "g"), "").trim(), ...notes].filter(Boolean).join("\n"),
         images,
         videos,
+        files: docs,
         isDirect,
         mentionsBot,
         addressesOthers,

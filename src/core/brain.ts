@@ -1,5 +1,6 @@
 import { speakableText, wantsVoice } from "./voice.ts";
 import { readVideo, videoPromptNote } from "./video.ts";
+import { readDocument, documentPromptNote, type DocumentReading } from "./documents.ts";
 import { chatTimezone, widgetCharacter } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
 /** Each follow-up answer multiplies the chance of the next one by this. */
@@ -161,9 +162,14 @@ export interface BrainDeps {
  * persona + memory + knowledge into context, runs chat / vision / search through Flatkey,
  * records usage, and feeds the memory updater.
  */
+/** How long a document someone sent stays in the conversation's context. */
+const ROOM_DOC_MS = 30 * 60 * 1000;
+
 export class Brain {
   /** Rooms where the bot was just called: how many more messages get the follow-up chance, and until when. */
   private readonly followUps = new Map<string, { left: number; until: number; chance: number; people: Set<string> }>();
+  /** The last document read in each room, so follow-up questions about it still have its text. */
+  private readonly roomDocs = new Map<string, { reading: DocumentReading; until: number }>();
   constructor(private readonly d: BrainDeps) {}
 
   /** The server's public address ("" when unknown), e.g. for callback URLs a channel reports to its bridge. */
@@ -566,6 +572,33 @@ export class Brain {
       stills = reading.frames;
       videoNote = videoPromptNote(reading, bot, (t) => (guarded ? neutralizeUntrusted(t, { max: 6000 }) : t.slice(0, 6000)));
     }
+    // A document (PDF, Word, text): its text goes into this reply, and stays with the room for a
+    // while so the next questions about it ("and page 3?") still see it (core/documents.ts).
+    let docNote = "";
+    const roomKey = `${bot.id}:${msg.platform}:${msg.roomId}`;
+    const file = msg.files?.[0] ?? together.find((m) => m.files?.length)?.files?.[0];
+    const cleanDoc = (max: number) => (t: string) => (this.effectiveSafeguard(bot).prompt ? neutralizeUntrusted(t, { max }) : t.slice(0, max));
+    if (file && bot.documents?.enabled) {
+      const reading = await readDocument(
+        {
+          flatkey: this.d.flatkey,
+          recordUsage: (model, usage) => this.d.store.recordUsage(bot.id, "document", model, usage.promptTokens, usage.completionTokens),
+        },
+        bot,
+        file,
+      );
+      docNote = documentPromptNote(reading, bot, cleanDoc(bot.documents.maxChars + 200));
+      if (reading.how === "text") {
+        this.roomDocs.set(roomKey, { reading, until: Date.now() + ROOM_DOC_MS });
+        if (this.roomDocs.size > 500) this.roomDocs.delete(this.roomDocs.keys().next().value as string);
+      }
+    } else if (file) {
+      docNote = "\n\n## Document\nThe user sent a file. You can't read documents right now; say so kindly if it matters.";
+    } else if (bot.documents?.enabled) {
+      const kept = this.roomDocs.get(roomKey);
+      if (kept && Date.now() <= kept.until) docNote = documentPromptNote(kept.reading, bot, cleanDoc(bot.documents.maxChars + 200), true);
+      else if (kept) this.roomDocs.delete(roomKey);
+    }
     const useVision = bot.features.vision && (msg.images.length > 0 || stills.length > 0);
     const model = useVision ? bot.models.vision : bot.models.chat;
     const feature = useVision ? "vision" : "chat";
@@ -591,7 +624,7 @@ export class Brain {
         `or a topic where you have nothing real to add. Your name coming up in passing does not make it your conversation. ` +
         `When you do not speak, reply with exactly ${SKIP_LITERAL} and nothing else. Staying quiet is the normal answer here.`
       : "";
-    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote + videoNote;
+    const system = (await this.systemPrompt(bot, msg, history, kbDocs, kbHits, guard.prompt)) + scheduleNote + togetherNote + quietNote + videoNote + docNote;
     // What the bot looks like: its avatar picture, when there is one. It is the
     // bot's own face, not something the user sent, and the note says so.
     let selfPicture: string | null = null;

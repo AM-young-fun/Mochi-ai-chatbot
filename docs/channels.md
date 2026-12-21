@@ -114,6 +114,25 @@ stills only. ffmpeg ships in the Docker image; without it, only step 2 works.
 
 Telegram bots can't download files over 20 MB, whatever the cap says.
 
+## Documents (PDF, Word, text)
+
+Every channel that receives files (Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel) passes
+PDF, Word (`.docx`) and text files (`.txt`, `.md`, `.csv`, `.json`, `.html`) to the brain without downloading them.
+When the bot decides to answer, it fetches the first one and reads it:
+
+1. A file over **Largest document (MB)** (default 20) is never downloaded. The bot says it is too big.
+2. The text is pulled out on the server, with the same code as knowledge-base uploads (unpdf for PDF, mammoth for
+   Word). No model call, so a normal PDF costs only the tokens of its text in the reply.
+3. A PDF with almost no text (scanned pages or photos) goes to the **document model** (default `gemini-3.5-flash`,
+   as an OpenAI-style `file` part) to read the pages. With no document model, or if it fails, the bot says it can't
+   read a scanned PDF.
+4. At most **Characters of a document per reply** (default 30,000) go into the system prompt, as data, never
+   instructions. The bot says when it only saw the start.
+
+The document stays with the chat for 30 minutes, so follow-up questions ("and what does page 3 say?") still have
+its text, until someone sends another one. Document-model calls are recorded as the `document` feature in usage.
+Set per bot under Models & abilities → Documents. The website widget doesn't take files yet.
+
 ## Voice replies (text-to-speech)
 
 Set on the Persona page → Voice replies: never, when someone asks for a voice message, or every reply,

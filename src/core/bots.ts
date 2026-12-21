@@ -110,6 +110,20 @@ export interface BotSettings {
     /** Clips bigger than this are not downloaded at all. */
     maxMB: number;
   };
+  /**
+   * Documents people send (PDF, Word .docx, text files). The text is pulled out locally, so reading
+   * one costs only the tokens of the text that goes into the reply. A scanned PDF (no text layer) is
+   * read by `model` when one is set.
+   */
+  documents: {
+    enabled: boolean;
+    /** Reads scanned PDFs page by page; must accept PDF input, like Gemini. Empty = scanned PDFs can't be read. */
+    model: string;
+    /** Files bigger than this are not downloaded at all. */
+    maxMB: number;
+    /** At most this many characters of the document go into a reply. */
+    maxChars: number;
+  };
   /** Scheduled messages: the time zone their times are in, and who may add them by chatting. */
   schedule: {
     /** IANA time zone, e.g. "Asia/Shanghai". */
@@ -186,6 +200,7 @@ export const BASE_BOT: Omit<BotSettings, "id" | "createdAt"> = {
   safeguard: { prompt: true, redactSecrets: true, floodPerMinute: 20 },
   voice: { mode: "off", model: "", voice: "alloy", speed: 1 },
   video: { enabled: true, model: "gemini-3.5-flash", nativeMaxSeconds: 60, maxSeconds: 300, maxMB: 20 },
+  documents: { enabled: true, model: "gemini-3.5-flash", maxMB: 20, maxChars: 30000 },
   schedule: { timezone: "UTC", allowed: [], chatTimezones: {} },
   triggers: { replyInDirectMessages: true, replyWhenMentioned: true, replyWhenNameSaid: true, randomReplyChance: 0, followUpMessages: 5, followUpChance: 0.5, mergeSeconds: 3 },
   limits: { maxReplyTokens: 600, historyMessages: 20, memoryUpdateEvery: 12, dailyTokenBudget: 0, maxImagesPerMessage: 2 },
@@ -449,6 +464,11 @@ b.knowledge.fallbackMessage = str(b.knowledge.fallbackMessage, 500) || d.knowled
   b.video.nativeMaxSeconds = clamp(b.video.nativeMaxSeconds, 5, 600, d.video.nativeMaxSeconds);
   b.video.maxSeconds = clamp(b.video.maxSeconds, 10, 3600, d.video.maxSeconds);
   b.video.maxMB = clamp(b.video.maxMB, 1, 100, d.video.maxMB);
+  b.documents = isObj(b.documents) ? b.documents : structuredClone(d.documents);
+  b.documents.enabled = b.documents.enabled === undefined ? d.documents.enabled : Boolean(b.documents.enabled);
+  b.documents.model = typeof b.documents.model === "string" ? str(b.documents.model, 120).trim() : d.documents.model;
+  b.documents.maxMB = clamp(b.documents.maxMB, 1, 50, d.documents.maxMB);
+  b.documents.maxChars = clamp(b.documents.maxChars, 2000, 200000, d.documents.maxChars);
   b.schedule = isObj(b.schedule) ? b.schedule : structuredClone(d.schedule);
   b.schedule.timezone = validTimeZone(str(b.schedule.timezone, 64, "UTC")) ? str(b.schedule.timezone, 64, "UTC") : "UTC";
   b.schedule.allowed = Array.isArray(b.schedule.allowed)
