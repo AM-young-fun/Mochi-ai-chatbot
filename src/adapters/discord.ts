@@ -1,7 +1,8 @@
 import { ChannelType, Client, Events, GatewayIntentBits, Partials, type Message } from "discord.js";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -72,7 +73,17 @@ export class DiscordAdapter extends ChannelAdapter {
       load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`),
     }));
 
-    const text = [m.content.replace(new RegExp(`<@!?${me.id}>`, "g"), "").trim(), ...clips.map(() => "[sent a video]")].filter(Boolean).join("\n");
+    // Documents (PDF, Word, text) on the same CDN, also fetched only if the bot answers.
+    const docs = [...m.attachments.values()].filter((a) => !a.contentType?.startsWith("image/") && !a.contentType?.startsWith("video/"));
+    const files: FileInput[] = docs
+      .filter((a) => isReadableDocument(a.name, a.contentType ?? undefined))
+      .map((a) => ({ name: a.name, mimeType: a.contentType ?? undefined, bytes: a.size, load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`) }));
+
+    const text = [
+      m.content.replace(new RegExp(`<@!?${me.id}>`, "g"), "").trim(),
+      ...clips.map(() => "[sent a video]"),
+      ...docs.map((a) => `[sent a file (${a.name.slice(0, 80)})]`),
+    ].filter(Boolean).join("\n");
     const roomName = "name" in m.channel && m.channel.name ? `#${m.channel.name}` : undefined;
 
     const sendTyping = () => ("sendTyping" in m.channel ? m.channel.sendTyping().catch(() => {}) : undefined);
@@ -91,6 +102,7 @@ export class DiscordAdapter extends ChannelAdapter {
       text,
       images,
       videos,
+      files,
       isDirect,
       mentionsBot,
       timestamp: m.createdTimestamp,

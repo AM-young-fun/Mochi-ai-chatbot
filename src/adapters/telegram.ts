@@ -1,7 +1,8 @@
 import { Bot, InputFile, type Context } from "grammy";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /** The Bot API only lets bots download files up to 20 MB. */
@@ -112,6 +113,27 @@ export class TelegramAdapter extends ChannelAdapter {
       });
     }
 
+    // A document (PDF, Word, text): fetched only if the bot answers. Same 20 MB download limit.
+    const files: FileInput[] = [];
+    const doc = m.document;
+    if (doc) {
+      const name = doc.file_name || "file";
+      notes.push(`[sent a file (${name.slice(0, 80)})]`);
+      if (isReadableDocument(doc.file_name, doc.mime_type)) {
+        files.push({
+          name,
+          mimeType: doc.mime_type,
+          bytes: doc.file_size,
+          load: async (max) => {
+            if ((doc.file_size ?? 0) > Math.min(max, TELEGRAM_MAX_DOWNLOAD)) return null;
+            const file = await ctx.api.getFile(doc.file_id).catch(() => null);
+            if (!file?.file_path) return null;
+            return fetchBytes(`https://api.telegram.org/file/bot${this.token}/${file.file_path}`, {}, max, `telegram:${this.botId}`);
+          },
+        });
+      }
+    }
+
     if (isDirect || mentionsBot) void ctx.replyWithChatAction("typing").catch(() => {});
     const from = m.from;
     const incoming: IncomingMessage = {
@@ -125,6 +147,7 @@ export class TelegramAdapter extends ChannelAdapter {
       text: [raw.replace(new RegExp(`@${username}`, "ig"), "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      files,
       isDirect,
       mentionsBot,
       timestamp: m.date * 1000,

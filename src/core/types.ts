@@ -23,6 +23,22 @@ export interface VideoInput {
   bytes?: number;
 }
 
+/**
+ * A document attached to a message (PDF, Word, text). Like a video, it is only downloaded when the
+ * bot answers (core/documents.ts).
+ */
+export interface FileInput {
+  /** File name as the sender gave it, e.g. "invoice.pdf". Picks the parser with mimeType. */
+  name: string;
+  /** A data: URL, when the channel already has the file. */
+  url?: string;
+  /** Downloads the file. Returns null past maxBytes, or when it can't be fetched. */
+  load?: (maxBytes: number) => Promise<Buffer | null>;
+  mimeType?: string;
+  /** Size in bytes, if the platform said. */
+  bytes?: number;
+}
+
 /** A platform-agnostic incoming chat message. Every adapter converts to this shape. */
 export interface IncomingMessage {
   /** Which of your bots received this message. */
@@ -39,6 +55,8 @@ export interface IncomingMessage {
    * clip and has a video model watch it, or falls back to stills plus a transcript (core/video.ts).
    */
   videos?: VideoInput[];
+  /** Documents the bot can read (PDF, Word, text). Other files only get a note in the text. */
+  files?: FileInput[];
   isDirect: boolean;
   /** The bot was @mentioned or the message replies to the bot. */
   mentionsBot: boolean;

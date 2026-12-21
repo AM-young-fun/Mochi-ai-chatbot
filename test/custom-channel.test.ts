@@ -230,6 +230,28 @@ test("a video in a callback is handed to the brain to load on demand, inline or 
   assert.equal(typeof linked.load, "function");
 });
 
+test("documents in a callback are handed to the brain; other files only leave a note", async () => {
+  const seen: any[] = [];
+  const adapter = new CustomAdapter("mochi", config(), brain("ok", seen), bridge().http);
+  const pdf = Buffer.from("%PDF-1.4 fake");
+  await adapter.handleWebhook(
+    ...signed(message({
+      files: [
+        { data: pdf.toString("base64"), name: "lease.pdf", caption: "is this ok?" },
+        { url: "https://cdn.example.com/notes", mimeType: "text/plain" },
+        { url: "https://cdn.example.com/song.mp3", name: "song.mp3" },
+      ],
+    })),
+  );
+  await adapter.drain();
+  const files = seen[0].files;
+  assert.equal(files.length, 2);
+  assert.equal(files[0].name, "lease.pdf");
+  assert.deepEqual(await files[0].load(1024), pdf);
+  assert.equal(files[1].mimeType, "text/plain");
+  assert.match(seen[0].text, /\[sent a file \(lease\.pdf\)\] is this ok\?\n\[sent a file \(text\/plain\)\]\n\[sent a file \(song\.mp3\)\]/);
+});
+
 test("voice replies: async posts mp3 to the audio URI after the text; sync returns it inline", async () => {
   const b = bridge();
   const adapter = new CustomAdapter("mochi", config(), speakingBrain(), b.http);

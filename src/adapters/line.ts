@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -121,6 +122,7 @@ export class LineAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const files: FileInput[] = [];
     const notes: string[] = [];
     if (msg.type === "image" && msg.id) {
       const img = await fetchAsDataUrl(`${DATA_API}/v2/bot/message/${msg.id}/content`, { authorization: `Bearer ${this.channelAccessToken}` }, { expectMime: "image/jpeg", via: `line:${this.botId}` });
@@ -148,6 +150,15 @@ export class LineAdapter extends ChannelAdapter {
       notes.push("[sent a voice message]");
     } else if (msg.type === "file") {
       notes.push(`[sent a file${msg.fileName ? ` (${msg.fileName})` : ""}]`);
+      // LINE keeps the file; fetched only if the bot answers.
+      const id = msg.id;
+      if (id && isReadableDocument(msg.fileName)) {
+        files.push({
+          name: String(msg.fileName),
+          bytes: Number(msg.fileSize) || undefined,
+          load: (max) => fetchBytes(`${DATA_API}/v2/bot/message/${id}/content`, { authorization: `Bearer ${this.channelAccessToken}` }, max, `line:${this.botId}`),
+        });
+      }
     } else if (msg.type !== "text") {
       notes.push(`[sent a ${msg.type}]`);
     }
@@ -175,6 +186,7 @@ export class LineAdapter extends ChannelAdapter {
       text: [String(msg.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      files,
       isDirect,
       mentionsBot: isDirect || tagsBot,
       timestamp: event.timestamp,
