@@ -9,6 +9,9 @@ npm run dev          # http://localhost:3000
 ```
 
 - All copy lives in `lib/content.ts` (one entry per language).
+- The blog reads published posts from Postgres when `BLOG_DATABASE_URL` (or `DATABASE_URL`) is set.
+  Apply `db/migrations/001_blog_posts.sql`, then `npm run blog:import`. MCP publishing is documented in `docs/blog-mcp.md`.
+  Without a database URL, `next build` falls back to `content/blog/*.md`.
 - Every Flatkey link goes through `flatkeyKeyUrl()` in `lib/links.ts` (UTM `utm_medium=mochi_site`); `test/utm.test.ts` at the repo root enforces it.
 - The public address is `https://www.mochichatbot.com` (`PRODUCTION_ORIGIN` in `lib/site.ts`): production always uses it for canonical URLs, hreflang, the sitemap, robots.txt, social images and JSON-LD, and `mochichatbot.com` redirects to it. `SITE_URL` only matters for preview and local builds.
 

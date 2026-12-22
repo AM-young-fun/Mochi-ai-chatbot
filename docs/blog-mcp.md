@@ -5,10 +5,10 @@ can research existing posts, write a post, check its SEO, save it as a draft wit
 and publish it once you approve.
 
 - Endpoint: `https://www.mochichatbot.com/api/mcp` (Streamable HTTP, JSON responses, no sessions)
-- Code: `website/lib/blog-mcp.ts` (tools), `blog-md.ts` (Markdown, SEO check), `blog-store.ts` (GitHub),
-  `blog-mcp-http.ts` + `app/api/mcp/` (HTTP), `app/(en)/blog/preview/` (draft preview)
-- Posts: `website/content/blog/<slug>.md` on `main`. Drafts: `website/content/blog-drafts/<slug>.md` on the
-  `blog-drafts` branch (made automatically, never deployed).
+- Code: `website/lib/blog-mcp.ts` (tools), `blog-md.ts` (Markdown, SEO check), `blog-store.ts` (Postgres),
+  `blog-db.ts` (connection), `blog-mcp-http.ts` + `app/api/mcp/` (HTTP), `app/(en)/blog/preview/` (draft preview)
+- Posts and drafts live in Postgres table `blog_posts`. The public site reads published rows.
+  Markdown files in `website/content/blog/` are the import source and the fallback when no database URL is set.
 
 ## Tools
 
@@ -19,7 +19,7 @@ and publish it once you approve.
 | `get_post` | One post or draft in full, with its SEO report and link. |
 | `seo_check` | Scores a post: errors (block saving) and warnings. Saves nothing. |
 | `save_draft` | Saves a draft and returns a private preview link. Refused while there are errors. |
-| `publish_post` | Publishes a draft (today, or on a future date). Live in about 3 minutes. |
+| `publish_post` | Publishes a draft (today, or on a future date). Live in about a minute. |
 | `update_post` | Changes a draft or a published post (published ones get a new "updated" date). |
 | `delete_draft` | Deletes a draft. Published posts can't be deleted from the MCP. |
 
@@ -35,19 +35,40 @@ very long paragraphs, and a post that competes with an existing one.
 
 ## Setup (once)
 
-1. **GitHub token.** github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository
-   access: only `AM-young-fun/Mochi-ai-chatbot`. Permissions: **Contents: Read and write** (Metadata: read is
-   added automatically). Pick an expiry and set a reminder to renew it.
-2. **MCP key.** Any long random string, e.g. `openssl rand -hex 32`.
-3. **Vercel.** The website's Vercel project → Settings → Environment Variables → add for Production:
-   - `BLOG_MCP_TOKEN` = the MCP key
-   - `BLOG_GITHUB_TOKEN` = the GitHub token
-   - optional `BLOG_MAX_PER_DAY` = 2
-4. **Redeploy** so the variables load: GitHub → Actions → website → Run workflow (or push anything under `website/`).
-5. **Check:** `curl -s -X POST https://www.mochichatbot.com/api/mcp -H "authorization: Bearer $KEY" -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_posts","arguments":{}}}'`
+1. **Database.** In the Supabase project: Connect → Session pooler. Copy the URI (host looks like
+   `aws-….pooler.supabase.com`, port **5432**). That single string is the website's blog database.
+2. **Schema.** In the Supabase SQL editor, run `website/db/migrations/001_blog_posts.sql`.
+   The import script below also creates the table if it is missing.
+3. **Import existing posts** (from a machine that can reach the database):
 
-Treat the MCP key like a password: anyone with it can publish to the blog. To rotate it, change
-`BLOG_MCP_TOKEN` in Vercel, redeploy, and update your clients.
+   ```sh
+   cd website
+   npm install
+   BLOG_DATABASE_URL='postgresql://…' npm run blog:import
+   ```
+
+   The script is idempotent: it upserts every `website/content/blog/<slug>.md` file and keeps slugs,
+   titles, descriptions, keywords, dates and body text.
+4. **MCP key.** Any long random string, e.g. `openssl rand -hex 32`. Keep the existing `BLOG_MCP_TOKEN`
+   if the MCP is already connected.
+5. **Vercel.** The website's Vercel project → Settings → Environment Variables → add for Production
+   (and Preview, if preview deploys should read the same blog):
+   - `BLOG_MCP_TOKEN` = the MCP key
+   - `BLOG_DATABASE_URL` = the Session Pooler connection string
+   - optional `BLOG_MAX_PER_DAY` = 2
+
+   `DATABASE_URL` is accepted when `BLOG_DATABASE_URL` is empty. Prefer `BLOG_DATABASE_URL` on the
+   website project so it cannot be confused with any other database.
+6. **Redeploy** so the variables load: GitHub → Actions → website → Run workflow (or push anything under `website/`).
+7. **Check:** `curl -s -X POST https://www.mochichatbot.com/api/mcp -H "authorization: Bearer $KEY" -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_posts","arguments":{}}}'`
+
+Treat the MCP key and the database URL like passwords: anyone with the MCP key can publish to the blog,
+and the connection string can read and write every post. To rotate the MCP key, change `BLOG_MCP_TOKEN`
+in Vercel, redeploy, and update your clients.
+
+Local `next build` without `BLOG_DATABASE_URL` still succeeds: the site falls back to the Markdown files
+in `website/content/blog/`. Production should set the connection string so new MCP posts appear without a
+Git commit. After publish or update, `/blog`, the post URL and `/sitemap.xml` are revalidated.
 
 ## Connect a client
 
@@ -104,5 +125,5 @@ You write one post a day for the Mochi blog using the mochi_blog tools.
 When I answer "publish <slug>", call publish_post for that slug and send me the live URL.
 ```
 
-Posts with a future `date` are committed right away and appear on that day after the site's daily
-rebuild (the website workflow runs every day at 13:07 UTC).
+Posts with a future `date` are stored immediately and appear on that day. The public pages revalidate
+about every minute, and the website workflow still rebuilds every day at 13:07 UTC.

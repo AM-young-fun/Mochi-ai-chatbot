@@ -1,14 +1,16 @@
-// Where the blog MCP keeps posts: the GitHub repo. Published posts are files on main
-// (website/content/blog/<slug>.md); a commit there redeploys the site. Drafts are files on the
-// blog-drafts branch (website/content/blog-drafts/<slug>.md), which nothing deploys.
+// Where the blog MCP keeps posts: Postgres (BLOG_DATABASE_URL, or DATABASE_URL).
+// Published posts and drafts share one table, keyed by (slug, status).
 // No "@/" imports: the repo-root tests import this file.
+
+import { parsePost } from "./blog-md";
+import { blogDatabaseUrl, ensureBlogSchema, getBlogPool } from "./blog-db";
 
 export type Where = "published" | "drafts";
 
 export interface StoredFile {
   slug: string;
   text: string;
-  /** GitHub blob sha, needed to update or delete the file. */
+  /** Opaque version token, needed to update or delete the row. */
   sha: string;
 }
 
@@ -19,89 +21,109 @@ export interface BlogStore {
   remove(where: Where, slug: string, sha: string, message: string): Promise<void>;
 }
 
-const API = "https://api.github.com";
-export const DRAFTS_BRANCH = "blog-drafts";
-const DIRS: Record<Where, string> = { published: "website/content/blog", drafts: "website/content/blog-drafts" };
+const STATUS: Record<Where, "published" | "draft"> = { published: "published", drafts: "draft" };
 
-export class GitHubStore implements BlogStore {
-  private branchReady = false;
-  constructor(
-    private readonly token: string,
-    private readonly repo = "AM-young-fun/Mochi-ai-chatbot",
-    private readonly main = "main",
-  ) {}
+function statusOf(where: Where) {
+  return STATUS[where];
+}
 
-  private branch(where: Where) {
-    return where === "published" ? this.main : DRAFTS_BRANCH;
+function dateOrNull(value: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function metaFromMarkdown(slug: string, text: string) {
+  try {
+    const p = parsePost(slug, text);
+    return {
+      title: p.title,
+      description: p.description,
+      published: dateOrNull(p.published),
+      updated: dateOrNull(p.updated),
+      keywords: p.keywords,
+    };
+  } catch {
+    return { title: "", description: "", published: null, updated: null, keywords: [] as string[] };
+  }
+}
+
+interface BlogRow {
+  slug: string;
+  markdown: string;
+  sha: string;
+}
+
+/** Postgres-backed store. Creates the table on first use. */
+export class PostgresStore implements BlogStore {
+  constructor(private readonly url = blogDatabaseUrl()) {}
+
+  private pool() {
+    if (!this.url) throw new Error("BLOG_DATABASE_URL (or DATABASE_URL) isn't set.");
+    return getBlogPool(this.url);
   }
 
-  private async gh<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-    const res = await fetch(url.startsWith("http") ? url : `${API}${url}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "mochi-blog-mcp",
-        ...(body ? { "content-type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      cache: "no-store",
-    });
-    const data = (res.status === 204 ? null : await res.json().catch(() => null)) as T;
-    if (res.status === 401) throw new Error("GitHub refused BLOG_GITHUB_TOKEN (bad or expired). Make a new fine-grained token with Contents: read and write on the repo.");
-    if (res.status === 403 && /resource not accessible|permission/i.test(JSON.stringify(data))) {
-      throw new Error("BLOG_GITHUB_TOKEN can't write to the repo. Give it Contents: read and write on AM-young-fun/Mochi-ai-chatbot.");
-    }
-    if (res.status >= 400 && res.status !== 404) {
-      const msg = (data as { message?: string } | null)?.message ?? res.statusText;
-      throw new Error(`GitHub ${method} ${url.replace(API, "")}: ${res.status} ${msg}`);
-    }
-    return { status: res.status, data };
+  private async ready() {
+    const pool = this.pool();
+    await ensureBlogSchema(pool);
+    return pool;
   }
 
-  /** Makes the drafts branch from main the first time a draft is saved. */
-  private async ensureDrafts() {
-    if (this.branchReady) return;
-    const r = await this.gh<unknown>("GET", `/repos/${this.repo}/git/ref/heads/${DRAFTS_BRANCH}`);
-    if (r.status === 404) {
-      const main = await this.gh<{ object: { sha: string } }>("GET", `/repos/${this.repo}/git/ref/heads/${this.main}`);
-      await this.gh("POST", `/repos/${this.repo}/git/refs`, { ref: `refs/heads/${DRAFTS_BRANCH}`, sha: main.data.object.sha });
-    }
-    this.branchReady = true;
-  }
-
-  /** Every post in one request (GraphQL), instead of one request per file. */
   async list(where: Where): Promise<StoredFile[]> {
-    const [owner, name] = this.repo.split("/");
-    const query = `query($owner:String!,$name:String!,$expr:String!){repository(owner:$owner,name:$name){object(expression:$expr){... on Tree{entries{name oid object{... on Blob{text}}}}}}}`;
-    const r = await this.gh<{ data?: { repository?: { object?: { entries?: { name: string; oid: string; object?: { text?: string } }[] } } }; errors?: { message: string }[] }>(
-      "POST", `${API}/graphql`, { query, variables: { owner, name, expr: `${this.branch(where)}:${DIRS[where]}` } },
+    const pool = await this.ready();
+    const r = await pool.query<BlogRow>(
+      `SELECT slug, markdown, updated_at::text AS sha FROM blog_posts WHERE status = $1 ORDER BY slug`,
+      [statusOf(where)],
     );
-    if (r.data?.errors?.length) throw new Error(`GitHub: ${r.data.errors[0].message}`);
-    return (r.data?.data?.repository?.object?.entries ?? [])
-      .filter((e) => e.name.endsWith(".md") && typeof e.object?.text === "string")
-      .map((e) => ({ slug: e.name.slice(0, -3), text: e.object!.text!, sha: e.oid }));
+    return r.rows.map((row) => ({ slug: row.slug, text: row.markdown, sha: row.sha }));
   }
 
   async get(where: Where, slug: string): Promise<StoredFile | null> {
-    const r = await this.gh<{ content: string; sha: string }>("GET", `/repos/${this.repo}/contents/${DIRS[where]}/${slug}.md?ref=${this.branch(where)}`);
-    if (r.status === 404 || !r.data?.content) return null;
-    return { slug, text: Buffer.from(r.data.content, "base64").toString("utf8"), sha: r.data.sha };
+    const pool = await this.ready();
+    const r = await pool.query<BlogRow>(
+      `SELECT slug, markdown, updated_at::text AS sha FROM blog_posts WHERE status = $1 AND slug = $2`,
+      [statusOf(where), slug],
+    );
+    const row = r.rows[0];
+    return row ? { slug: row.slug, text: row.markdown, sha: row.sha } : null;
   }
 
-  async put(where: Where, slug: string, text: string, message: string, sha?: string): Promise<void> {
-    if (where === "drafts") await this.ensureDrafts();
-    await this.gh("PUT", `/repos/${this.repo}/contents/${DIRS[where]}/${slug}.md`, {
-      message,
-      content: Buffer.from(text, "utf8").toString("base64"),
-      branch: this.branch(where),
-      ...(sha ? { sha } : {}),
-    });
+  async put(where: Where, slug: string, text: string, _message: string, sha?: string): Promise<void> {
+    const pool = await this.ready();
+    const meta = metaFromMarkdown(slug, text);
+    const status = statusOf(where);
+    if (sha) {
+      const r = await pool.query(
+        `UPDATE blog_posts
+            SET markdown = $1, title = $2, description = $3, published = $4::date, updated = $5::date, keywords = $6
+          WHERE slug = $7 AND status = $8 AND updated_at::text = $9`,
+        [text, meta.title, meta.description, meta.published, meta.updated, meta.keywords, slug, status, sha],
+      );
+      if (r.rowCount) return;
+      const cur = await this.get(where, slug);
+      if (!cur) throw new Error("Postgres UPDATE: 404 file not found");
+      throw new Error("Postgres UPDATE: 409 sha does not match");
+    }
+    try {
+      await pool.query(
+        `INSERT INTO blog_posts (slug, status, markdown, title, description, published, updated, keywords)
+         VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $8)`,
+        [slug, status, text, meta.title, meta.description, meta.published, meta.updated, meta.keywords],
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code === "23505") throw new Error("Postgres INSERT: 409 sha does not match");
+      throw err;
+    }
   }
 
-  async remove(where: Where, slug: string, sha: string, message: string): Promise<void> {
-    await this.gh("DELETE", `/repos/${this.repo}/contents/${DIRS[where]}/${slug}.md`, { message, sha, branch: this.branch(where) });
+  async remove(where: Where, slug: string, sha: string, _message: string): Promise<void> {
+    const pool = await this.ready();
+    const r = await pool.query(
+      `DELETE FROM blog_posts WHERE slug = $1 AND status = $2 AND updated_at::text = $3`,
+      [slug, statusOf(where), sha],
+    );
+    if (r.rowCount) return;
+    const cur = await this.get(where, slug);
+    if (!cur) throw new Error("Postgres DELETE: 404 file not found");
+    throw new Error("Postgres DELETE: 409 sha does not match");
   }
 }
 

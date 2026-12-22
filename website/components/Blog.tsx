@@ -1,4 +1,4 @@
-import { BLOG_PATH, POSTS, postPath, type BlogPost } from "@/lib/blog";
+import { BLOG_PATH, getPosts, postPath, type BlogPost } from "@/lib/blog";
 import { RAILWAY_DEPLOY, SITE_URL, deployPathFor, flatkeyKeyUrl } from "@/lib/site";
 
 const fmt = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
@@ -18,7 +18,8 @@ function Header() {
   );
 }
 
-export function BlogIndex() {
+export async function BlogIndex() {
+  const posts = await getPosts();
   const ld = [
     {
       "@context": "https://schema.org",
@@ -27,7 +28,7 @@ export function BlogIndex() {
       url: SITE_URL + BLOG_PATH,
       inLanguage: "en",
       publisher: { "@type": "Organization", name: "Mochi", url: SITE_URL, logo: { "@type": "ImageObject", url: `${SITE_URL}/mochi-avatar-512.png` } },
-      blogPost: POSTS.map((p) => ({
+      blogPost: posts.map((p) => ({
         "@type": "BlogPosting",
         headline: p.title,
         description: p.description,
@@ -54,7 +55,7 @@ export function BlogIndex() {
         <h1>Mochi blog</h1>
         <p className="muted">Notes on running your own AI companion: memory, costs, hosting and the catches.</p>
         <ul className="blog-list">
-          {POSTS.map((p) => (
+          {posts.map((p) => (
             <li key={p.slug}>
               <a href={postPath(p.slug)}>
                 <h2>{p.title}</h2>

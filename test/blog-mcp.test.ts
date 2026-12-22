@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { parsePost, renderMarkdown, serializePost, seoCheck } from "../website/lib/blog-md.ts";
 import { handleRpc, keyMatches, previewKey, type McpContext } from "../website/lib/blog-mcp.ts";
 import { mcpPost } from "../website/lib/blog-mcp-http.ts";
-import { MemoryStore } from "../website/lib/blog-store.ts";
+import { MemoryStore, PostgresStore } from "../website/lib/blog-store.ts";
+import { closeBlogPool } from "../website/lib/blog-db.ts";
 
 const para = (n: number) =>
   Array.from({ length: n }, (_, i) => `Self-hosted AI chatbot note ${i}: running your own bot means the memory, the persona and the bill stay with you, and Mochi gets its models from Flatkey with one key.`).join(" ");
@@ -135,9 +136,12 @@ test("blog MCP over HTTP: needs its key (header or path), and its settings", asy
   const env = { ...process.env };
   try {
     delete process.env.BLOG_MCP_TOKEN;
+    delete process.env.BLOG_DATABASE_URL;
+    delete process.env.DATABASE_URL;
     assert.equal((await mcpPost(req())).status, 503);
     process.env.BLOG_MCP_TOKEN = "k".repeat(30);
-    process.env.BLOG_GITHUB_TOKEN = "ghp_test";
+    assert.equal((await mcpPost(req())).status, 503, "database URL required");
+    process.env.BLOG_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/mochi_blog";
     assert.equal((await mcpPost(req())).status, 401);
     assert.equal((await mcpPost(req({ authorization: "Bearer wrong" }))).status, 401);
     const ok = await mcpPost(req({ authorization: `Bearer ${"k".repeat(30)}` }));
@@ -150,4 +154,33 @@ test("blog MCP over HTTP: needs its key (header or path), and its settings", asy
   }
   assert.equal(keyMatches("a", "a"), true);
   assert.equal(keyMatches("", "a"), false);
+});
+
+const blogDbUrl = process.env.TEST_DATABASE_URL || process.env.BLOG_DATABASE_URL || "";
+test("blog PostgresStore: drafts and published rows round-trip", { skip: !blogDbUrl }, async () => {
+  const store = new PostgresStore(blogDbUrl);
+  const slug = "pg-store-roundtrip";
+  const draft = serializePost({ slug, title: "Draft title for postgres store", description: "d".repeat(80), published: "", updated: "", keywords: ["postgres"], body: "Hello from a draft." });
+  try {
+    for (const where of ["drafts", "published"] as const) {
+      const cur = await store.get(where, slug);
+      if (cur) await store.remove(where, slug, cur.sha, "cleanup");
+    }
+    await store.put("drafts", slug, draft, "draft");
+    const saved = await store.get("drafts", slug);
+    assert.ok(saved);
+    assert.equal(parsePost(slug, saved!.text).title, "Draft title for postgres store");
+    assert.equal((await store.list("drafts")).some((f) => f.slug === slug), true);
+    const published = serializePost({ ...parsePost(slug, draft), published: "2026-11-18", updated: "2026-11-18" });
+    await store.put("published", slug, published, "publish");
+    await store.remove("drafts", slug, saved!.sha, "published");
+    assert.equal(await store.get("drafts", slug), null);
+    assert.equal(parsePost(slug, (await store.get("published", slug))!.text).published, "2026-11-18");
+  } finally {
+    for (const where of ["drafts", "published"] as const) {
+      const cur = await store.get(where, slug);
+      if (cur) await store.remove(where, slug, cur.sha, "cleanup");
+    }
+    await closeBlogPool();
+  }
 });

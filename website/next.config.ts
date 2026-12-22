@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  serverExternalPackages: ["pg"],
   // English lives at the root; send /en there instead of a 404.
   // The installers are fetched with curl/irm and piped into a shell: serve them as UTF-8 text.
   async headers() {

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogArticle } from "@/components/Blog";
-import { POSTS, postBySlug, postPath } from "@/lib/blog";
+import { getPostBySlug, getPosts, postPath } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 
-export const dynamicParams = false;
-export const generateStaticParams = () => POSTS.map((p) => ({ slug: p.slug }));
+export const revalidate = 60;
+export const dynamicParams = true;
+export async function generateStaticParams() {
+  return (await getPosts()).map((p) => ({ slug: p.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const post = postBySlug((await params).slug);
+  const post = await getPostBySlug((await params).slug);
   if (!post) return {};
   const url = SITE_URL + postPath(post.slug);
   return {
@@ -34,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
-  const post = postBySlug((await params).slug);
+  const post = await getPostBySlug((await params).slug);
   if (!post) notFound();
   return <BlogArticle post={post} />;
 }

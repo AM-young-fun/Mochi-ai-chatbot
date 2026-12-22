@@ -1,20 +1,21 @@
 // HTTP side of the blog MCP (app/api/mcp/*): auth, env settings and JSON-RPC over POST.
 import { handleRpc, keyMatches, type McpContext } from "./blog-mcp";
-import { GitHubStore } from "./blog-store";
+import { blogDatabaseUrl } from "./blog-db";
+import { PostgresStore } from "./blog-store";
 
 /**
  * Settings, from the Vercel project's environment variables:
- *   BLOG_MCP_TOKEN     the secret that opens the MCP (at least 24 characters).
- *   BLOG_GITHUB_TOKEN  a fine-grained GitHub token for AM-young-fun/Mochi-ai-chatbot with Contents: read and write.
- *   BLOG_MAX_PER_DAY   optional, most posts published per day (default 2).
+ *   BLOG_MCP_TOKEN       the secret that opens the MCP (at least 24 characters).
+ *   BLOG_DATABASE_URL    Postgres connection string (Supabase Session Pooler). DATABASE_URL is used if this is empty.
+ *   BLOG_MAX_PER_DAY     optional, most posts published per day (default 2).
  */
 export function mcpContext(): McpContext | string {
   const secret = process.env.BLOG_MCP_TOKEN?.trim() ?? "";
-  const gh = process.env.BLOG_GITHUB_TOKEN?.trim() ?? "";
+  const db = blogDatabaseUrl();
   if (secret.length < 24) return "BLOG_MCP_TOKEN isn't set (or is shorter than 24 characters) on the website's Vercel project.";
-  if (!gh) return "BLOG_GITHUB_TOKEN isn't set on the website's Vercel project.";
+  if (!db) return "BLOG_DATABASE_URL isn't set on the website's Vercel project (DATABASE_URL is accepted as a fallback).";
   const max = Number(process.env.BLOG_MAX_PER_DAY);
-  return { store: new GitHubStore(gh), previewSecret: secret, maxPerDay: Number.isFinite(max) && max > 0 ? max : 2 };
+  return { store: new PostgresStore(db), previewSecret: secret, maxPerDay: Number.isFinite(max) && max > 0 ? max : 2 };
 }
 
 const json = (body: unknown, status = 200) =>
