@@ -2,12 +2,12 @@ import { execSync } from "node:child_process";
 import { CONTENT, LANGS, type Lang } from "@/lib/content";
 import { SITE_URL, characterAiUrl, deployUrlFor, tarotUrl, tarotRevealUrl, privacyUrlFor, termsUrlFor, tutorialUrlFor, urlFor } from "@/lib/site";
 import { tutorialFor } from "@/lib/video";
-import { BLOG_PATH, POSTS, postPath } from "@/lib/blog";
+import { BLOG_PATH, getPosts, postPath } from "@/lib/blog";
 
 // Written by hand instead of app/sitemap.ts so the output follows the sitemaps.org XSD exactly:
 // <loc>, <lastmod>, <changefreq>, <priority>, then extension elements (xhtml:link, image:image).
 // Next.js's generator puts xhtml:link right after <loc>, which strict validators reject.
-export const dynamic = "force-static";
+export const revalidate = 60;
 
 const IMAGES = ["mochi-avatar-512.png", "bots.png", "persona.png", "knowledge.png", "channels.png", "bind-key.png"];
 
@@ -28,7 +28,9 @@ function contentLastModified(): string | null {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function GET(): Response {
+export async function GET(): Promise<Response> {
+  const posts = await getPosts();
+  const latestBlogUpdate = posts.map((p) => p.updated).sort().at(-1);
   const lastmod = contentLastModified();
   const alternates = [
     ...LANGS.map((l) => [CONTENT[l].htmlLang, urlFor(l)] as const),
@@ -183,12 +185,14 @@ export function GET(): Response {
     [
       "  <url>",
       `    <loc>${esc(SITE_URL + BLOG_PATH)}</loc>`,
-      `    <lastmod>${new Date(POSTS.map((p) => p.updated).sort().at(-1) + "T00:00:00Z").toISOString()}</lastmod>`,
+      latestBlogUpdate ? `    <lastmod>${new Date(latestBlogUpdate + "T00:00:00Z").toISOString()}</lastmod>` : null,
       "    <changefreq>weekly</changefreq>",
       "    <priority>0.6</priority>",
       "  </url>",
-    ].join("\n"),
-    ...POSTS.map((p) =>
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    ...posts.map((p) =>
       [
         "  <url>",
         `    <loc>${esc(SITE_URL + postPath(p.slug))}</loc>`,

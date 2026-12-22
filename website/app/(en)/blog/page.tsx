@@ -3,6 +3,8 @@ import { BlogIndex } from "@/components/Blog";
 import { BLOG_PATH } from "@/lib/blog";
 import { SITE_URL, ogImage } from "@/lib/site";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Mochi blog · Running your own AI companion",

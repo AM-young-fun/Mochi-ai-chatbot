@@ -14,6 +14,7 @@ on:
     paths: ["website/**", ".github/workflows/website.yml"]
   workflow_dispatch:
   # Daily rebuild so posts published with a future date appear on their day (13:07 UTC, 5:07 Pacific).
+  # Live posts are also read from Postgres and revalidated after MCP publish/update.
   schedule:
     - cron: "7 13 * * *"
 

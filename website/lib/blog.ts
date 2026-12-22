@@ -1,15 +1,20 @@
 /**
- * Blog posts (English). Each post is a Markdown file in website/content/blog/<slug>.md with a small JSON
- * frontmatter (see lib/blog-md.ts). The blog index, the post pages, the sitemap and the BlogPosting
- * structured data all read from here, at build time.
+ * Blog posts (English). Published posts live in Postgres (`blog_posts`) when BLOG_DATABASE_URL
+ * (or DATABASE_URL) is set. The blog index, the post pages, the sitemap and the BlogPosting
+ * structured data all read from here.
  *
- * Posts are written and published through the blog MCP (/api/mcp): drafts live on the blog-drafts branch,
- * and publishing commits the file to main, which redeploys the site. Editing a file by hand works too.
+ * Posts are written and published through the blog MCP (/api/mcp). Drafts stay in the same
+ * table with status `draft` and never appear on the public site. If the database URL is missing
+ * (local builds, CI without secrets), the Markdown files in website/content/blog are used so
+ * static generation still succeeds.
  * Keep the Flatkey disclosure and the privacy caveat in every post that pitches Mochi.
  */
 import fs from "node:fs";
 import path from "node:path";
+import { cache } from "react";
 import { parsePost, readMinutes, renderMarkdown, type PostFile } from "./blog-md";
+import { blogDatabaseUrl } from "./blog-db";
+import { PostgresStore } from "./blog-store";
 
 export interface BlogPost extends PostFile {
   minutes: number;
@@ -30,19 +35,60 @@ export function toBlogPost(p: PostFile): BlogPost {
   return { ...p, minutes: readMinutes(p.body), html: renderMarkdown(p.body, p.slug) };
 }
 
-function loadPosts(): BlogPost[] {
-  const dir = blogDir();
-  if (!fs.existsSync(dir)) return [];
+function visible(posts: BlogPost[]): BlogPost[] {
   const today = new Date().toISOString().slice(0, 10);
-  return fs
-    .readdirSync(dir)
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => toBlogPost(parsePost(f.slice(0, -3), fs.readFileSync(path.join(dir, f), "utf8"))))
-    // A post dated in the future waits for the first build on or after that day.
+  return posts
+    // A post dated in the future waits until that day.
     .filter((p) => p.title && p.published && p.published <= today)
     .sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : a.slug.localeCompare(b.slug)));
 }
 
-/** Newest first. */
-export const POSTS: BlogPost[] = loadPosts();
-export const postBySlug = (slug: string) => POSTS.find((p) => p.slug === slug);
+function loadPostsFromDisk(): BlogPost[] {
+  const dir = blogDir();
+  if (!fs.existsSync(dir)) return [];
+  return visible(
+    fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => {
+        try {
+          return toBlogPost(parsePost(f.slice(0, -3), fs.readFileSync(path.join(dir, f), "utf8")));
+        } catch {
+          return null;
+        }
+      })
+      .filter((p): p is BlogPost => !!p),
+  );
+}
+
+async function loadPostsFromDb(): Promise<BlogPost[]> {
+  const files = await new PostgresStore().list("published");
+  return visible(
+    files
+      .map((f) => {
+        try {
+          return toBlogPost(parsePost(f.slug, f.text));
+        } catch {
+          return null;
+        }
+      })
+      .filter((p): p is BlogPost => !!p),
+  );
+}
+
+async function loadPostsUncached(): Promise<BlogPost[]> {
+  if (!blogDatabaseUrl()) return loadPostsFromDisk();
+  try {
+    return await loadPostsFromDb();
+  } catch (err) {
+    console.warn(`[blog] Postgres read failed, using Markdown files: ${(err as Error).message}`);
+    return loadPostsFromDisk();
+  }
+}
+
+/** Newest first. Cached per request. */
+export const getPosts = cache(loadPostsUncached);
+
+export async function getPostBySlug(slug: string): Promise<BlogPost | undefined> {
+  return (await getPosts()).find((p) => p.slug === slug);
+}

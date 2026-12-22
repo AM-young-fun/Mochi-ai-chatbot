@@ -55,7 +55,7 @@ Companion-app users tired of filters and price changes (Character.AI, Janitor AI
 1. blog_guidelines (this), then list_posts to see what exists and avoid repeating a topic or main keyword.
 2. Write, then seo_check until there are no errors.
 3. save_draft. It returns a private preview link. Show the owner the title, description and preview link.
-4. publish_post only after the owner approves. The site rebuilds; the post is live in about 3 minutes.
+4. publish_post only after the owner approves. The post is live on the site within about a minute.
 `;
 
 // ── Tools ──────────────────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ export const TOOLS = [
   },
   {
     name: "publish_post",
-    description: "Publishes a saved draft to www.mochichatbot.com/blog. Only call after the owner approved this draft. The site rebuilds and the post is live in about 3 minutes. A future date publishes it on that day instead.",
+    description: "Publishes a saved draft to www.mochichatbot.com/blog. Only call after the owner approved this draft. The post is live within about a minute. A future date publishes it on that day instead.",
     inputSchema: {
       type: "object",
       properties: { slug: { type: "string" }, date: { type: "string", description: "Optional YYYY-MM-DD publish date (today by default; a future date schedules it)." } },
@@ -110,7 +110,7 @@ export const TOOLS = [
   },
   {
     name: "update_post",
-    description: "Changes a published post or a draft. Only the fields you pass change. Published posts get today's date as 'updated' and go live again in about 3 minutes.",
+    description: "Changes a published post or a draft. Only the fields you pass change. Published posts get today's date as 'updated' and go live again within about a minute.",
     inputSchema: {
       type: "object",
       properties: { ...postFields, slug: { type: "string", description: "The post to change (slugs can't be renamed)." } },
@@ -210,8 +210,8 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
       await ctx.store.put("published", slug, serializePost(p), `blog: publish "${p.title}"`);
       await ctx.store.remove("drafts", slug, draft.sha, `blog draft: published ${slug}`);
       return date > today
-        ? { published: true, scheduled: date, url: liveUrl(slug), note: `Scheduled: it appears on ${date} after the site's daily rebuild.` }
-        : { published: true, url: liveUrl(slug), note: "The site is rebuilding; the post is live in about 3 minutes." };
+        ? { published: true, scheduled: date, url: liveUrl(slug), note: `Scheduled: it appears on ${date}.` }
+        : { published: true, url: liveUrl(slug), note: "The post is live within about a minute." };
     }
 
     case "update_post": {
@@ -232,7 +232,7 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
       if (seo.errors.length) return { saved: false, reason: "Fix the errors first.", seo };
       await ctx.store.put(where, slug, serializePost(next), where === "published" ? `blog: update "${next.title}"` : `blog draft: ${next.title}`, f.sha);
       return where === "published"
-        ? { saved: true, status: where, url: liveUrl(slug), seo, note: "The site is rebuilding; changes are live in about 3 minutes." }
+        ? { saved: true, status: where, url: liveUrl(slug), seo, note: "Changes are live within about a minute." }
         : { saved: true, status: where, preview: previewUrl(ctx, slug), seo };
     }
 

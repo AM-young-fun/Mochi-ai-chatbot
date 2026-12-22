@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { postBySlug } from "./blog";
+import { getPostBySlug } from "./blog";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -12,8 +12,8 @@ function file(rel: string): Buffer {
   return fs.readFileSync(fs.existsSync(a) ? a : path.join(process.cwd(), "website", rel));
 }
 
-export function postCard(slug: string): ImageResponse {
-  const post = postBySlug(slug);
+export async function postCard(slug: string): Promise<ImageResponse> {
+  const post = await getPostBySlug(slug);
   const title = post?.title ?? "Mochi blog";
   const size = title.length > 80 ? 40 : title.length > 56 ? 46 : 54;
   const bg = `data:image/png;base64,${file("public/og/blog-bg.png").toString("base64")}`;
