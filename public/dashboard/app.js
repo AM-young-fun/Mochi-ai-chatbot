@@ -939,6 +939,15 @@ function openChannelModal(b, platform) {
          <div class="actions left"><button type="button" class="btn ghost small" data-copy-install>${t("Copy install link")}</button></div>
        </section>`
     : "";
+  // The custom channel's saved name and URIs come back from the server; its secret never does, so empty keeps it.
+  const saved = c.settings;
+  const submitLabel = saved ? t("Save") : t("Connect {platform}", { platform: P.name });
+  const field = ([k, label, hint, opt]) => {
+    const text = k === "appId" || opt?.text;
+    const keep = saved && !text;
+    // "new-password" stops the browser from filling an old login into the secret and the field above it.
+    return `<label>${label}<small>${hint}</small><input name="${k}" type="${text ? "text" : "password"}" value="${esc(saved?.[k] ?? "")}" ${keep ? `placeholder="${esc(t("Saved. Leave empty to keep it."))}"` : ""} autocomplete="${text ? "off" : "new-password"}" spellcheck="false" ${opt?.optional || keep ? "" : "required"} /></label>`;
+  };
   const steps = `
     ${h.needsPublicHttps && !hasPublicHttps() ? deployCallout() : ""}
     <ol class="howto">${h.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
@@ -946,8 +955,8 @@ function openChannelModal(b, platform) {
       <pre class="snippet" data-manifest>${esc(h.manifest)}</pre>
       <div class="actions left"><button type="button" class="btn ghost small" data-copy-manifest>${t("Copy manifest")}</button></div>` : ""}
     <form class="bind-form" data-bind>
-      ${h.fields.map(([k, label, hint, opt]) => `<label>${label}<small>${hint}</small><input name="${k}" type="${k === "appId" || opt?.text ? "text" : "password"}" autocomplete="off" spellcheck="false" ${opt?.optional ? "" : "required"} /></label>`).join("")}
-      <div class="actions"><button class="btn primary">${t("Connect {platform}", { platform: P.name })}</button></div>
+      ${h.fields.map(field).join("")}
+      <div class="actions"><button class="btn primary">${submitLabel}</button></div>
       <p class="error small" data-err></p>
     </form>`;
   modal(`
@@ -956,7 +965,7 @@ function openChannelModal(b, platform) {
       ${c.bound ? `<section class="chm-sec chm-row"><span>${t("Pause / resume")}</span><label class="switch"><input type="checkbox" data-mtoggle ${c.enabled ? "checked" : ""} /><span></span></label></section>` : ""}
       ${live}
       ${c.bound
-        ? `<details class="chm-sec"><summary>${t("Replace token")}</summary>${steps}</details>`
+        ? `<details class="chm-sec" ${saved ? "open" : ""}><summary>${saved ? t("Settings") : t("Replace token")}</summary>${steps}</details>`
         : `<section class="chm-sec"><h4>${t("How to connect")}</h4>${steps}</section>`}
       ${c.bound && c.source === "dashboard" ? `<div class="actions chm-foot"><button class="btn danger small" data-unbind>${t("Disconnect")}</button></div>` : ""}
     </div>`);
@@ -976,7 +985,7 @@ function openChannelModal(b, platform) {
       setTimeout(() => viewBot(b.id, "channels"), 1500);
     } catch (err) {
       $("[data-err]", form).textContent = err.message;
-      btn.disabled = false; btn.textContent = t("Connect {platform}", { platform: P.name });
+      btn.disabled = false; btn.textContent = submitLabel;
     }
   });
   $("[data-unbind]", root)?.addEventListener("click", async (e) => {

@@ -403,6 +403,35 @@ test("custom channel callback: 503 when the bot exists but the channel isn't con
   assert.equal((await post("no-such-bot")).status, 404);
 });
 
+test("custom channel: saved name and URIs come back to the form, the secret doesn't, and an empty secret keeps the saved one", async () => {
+  const secret = "0123456789abcdef-shared";
+  const uris = { sendMessageUri: "https://bridge.example.com/message", sendAudioUri: "https://bridge.example.com/audio" };
+  const put = (body: unknown) => j("/api/admin/bots/mochi/channels/custom", { method: "PUT", body });
+  const opened = async () => {
+    const { body } = await j("/api/admin/bots/mochi");
+    assert.ok(!JSON.stringify(body).includes(secret), "the shared secret must never reach the browser");
+    return body.channels.find((c: any) => c.platform === "custom").settings;
+  };
+  try {
+    assert.equal(await opened(), undefined);
+    assert.equal((await put({ ...uris, secret: "" })).status, 400, "a first connect still needs a secret");
+
+    assert.equal((await put({ name: "My bridge", ...uris, secret })).status, 200);
+    assert.deepEqual(await opened(), { name: "My bridge", ...uris });
+
+    // Change one field, clear another, leave the secret empty.
+    assert.equal((await put({ name: "Renamed", sendMessageUri: uris.sendMessageUri, sendAudioUri: "", secret: "" })).status, 200);
+    assert.deepEqual(await opened(), { name: "Renamed", sendMessageUri: uris.sendMessageUri });
+    assert.equal(S.secrets.channels("mochi").custom?.secret, secret);
+
+    assert.equal((await put({ ...uris, secret: "a-brand-new-secret-value" })).status, 200);
+    assert.equal(S.secrets.channels("mochi").custom?.secret, "a-brand-new-secret-value");
+  } finally {
+    await j("/api/admin/bots/mochi/channels/custom", { method: "DELETE" });
+  }
+  assert.equal(await opened(), undefined);
+});
+
 test("voice: widget reply carries an mp3 data URL; dashboard preview returns audio or a clear error", async () => {
   const auth = H;
   const noModel = await fetch(`${base}/api/admin/bots/mochi/voice-preview`, { method: "POST", headers: auth, body: JSON.stringify({ voice: { model: "" } }) });

@@ -32,6 +32,8 @@ export interface ChannelStatus {
   running: boolean;
   detail: string;
   identity?: ChannelIdentity;
+  /** Custom channel only: the saved name and URIs, so the form can show them. Never includes the shared secret. */
+  settings?: Record<string, string>;
 }
 
 /** Legacy .env tokens. They apply to the default (first) bot only, unless it has dashboard tokens. */
@@ -215,6 +217,7 @@ export class ChannelManager {
         running: Boolean(st?.running),
         detail: this.errors.get(key) ?? st?.detail ?? (creds[p] ? "stopped" : "not connected"),
         identity: this.identities.get(key) ?? this.secrets.identity(botId, p),
+        ...(p === "custom" && creds.custom ? { settings: customSettings(creds.custom) } : {}),
       };
     });
   }
@@ -223,6 +226,9 @@ export class ChannelManager {
   async bind(botId: string, platform: ChannelPlatform, input: Record<string, unknown>): Promise<ChannelStatus> {
     const bot = this.bots.get(botId);
     if (!bot) throw new Error("bot not found");
+    // The dashboard never gets the saved shared secret back, so an empty one means "keep it".
+    const savedSecret = platform === "custom" ? this.secrets.channels(botId).custom?.secret : undefined;
+    if (savedSecret && !String(input.secret ?? "").trim()) input = { ...input, secret: savedSecret };
     const creds = parseCreds(platform, input);
     for (const t of tokensOf(creds)) {
       const other = this.secrets.findBotUsingToken(t);
@@ -435,6 +441,11 @@ export class ChannelManager {
       return [];
     }
   }
+}
+
+/** What the dashboard may show of a saved custom channel: everything but the shared secret. */
+function customSettings({ secret: _secret, ...shown }: NonNullable<ChannelCreds["custom"]>): Record<string, string> {
+  return shown;
 }
 
 function parseCreds(platform: ChannelPlatform, input: Record<string, unknown>): ChannelCreds {
