@@ -153,6 +153,14 @@ export class CachedMemoryStore extends MemoryStore {
     this.writer.push(() => super.addMessage(m));
   }
 
+  override async replaceMessageText(m: Parameters<MemoryStore["replaceMessageText"]>[0], text: string): Promise<void> {
+    const cached = this.history
+      .get(k3(m.botId, m.platform, m.roomId))
+      ?.msgs.findLast((x) => !x.isBot && x.userId === m.userId && x.text === m.text);
+    if (cached) cached.text = text;
+    this.writer.push(() => super.replaceMessageText(m, text));
+  }
+
   override async recentMessages(botId: string, platform: Platform, roomId: string, limit: number): Promise<StoredMessage[]> {
     const key = k3(botId, platform, roomId);
     let h = this.history.get(key);

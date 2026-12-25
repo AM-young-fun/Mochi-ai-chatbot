@@ -1,5 +1,6 @@
 import { speakableText, wantsVoice } from "./voice.ts";
 import { readVideo, videoPromptNote } from "./video.ts";
+import { hearMessage, ownWords } from "./audio.ts";
 import { readDocument, documentPromptNote, type DocumentReading } from "./documents.ts";
 import { chatTimezone, widgetCharacter } from "./bots.ts";
 import { formatLocal, SCHEDULE_HINT, SCHEDULE_TOOLS, type Scheduler } from "./scheduler.ts";
@@ -238,6 +239,7 @@ export class Brain {
       return this.enqueue(bot, msg, why ?? "follow-up", waitMs);
     }
     if (!why) return null;
+    await this.hear(bot, msg);
     const reply = await this.answer(bot, msg, why, history, []);
     if (reply) await this.commit(bot, msg, reply);
     return reply;
@@ -290,6 +292,8 @@ export class Brain {
     const job = { items, stale: false };
     this.inflight.set(key, job);
     try {
+      // Before grouping: a voice message's topic is only known once it has been heard.
+      await Promise.all(items.map((i) => this.hear(bot, i.msg)));
       const groups = items.length === 1 ? [items] : await this.groupByTopic(bot, items);
       if (items.length > 1) {
         console.log(`[brain:${bot.id}] ${items.length} messages in a row on ${items[0].msg.platform}: answering ${groups.length} topic(s)`);
@@ -387,6 +391,38 @@ export class Brain {
       console.error(`[brain:${bot.id}] grouping messages failed, answering them together:`, (e as Error)?.message ?? e);
       return all;
     }
+  }
+
+  /**
+   * Turns the voice messages and audio files in a message the bot is about to answer into text, in
+   * the message and in the stored history. Runs once per message, even if its answer is restarted.
+   */
+  private async hear(bot: BotSettings, msg: IncomingMessage): Promise<void> {
+    if (!msg.audios?.length || !bot.audio?.enabled || !this.d.flatkey.hasKey()) return;
+    try {
+      if (bot.limits.dailyTokenBudget > 0 && (await this.d.store.tokensToday(bot.id)) >= bot.limits.dailyTokenBudget) return;
+      const heard = await hearMessage(
+        {
+          flatkey: this.d.flatkey,
+          recordUsage: (model, usage) => this.d.store.recordUsage(bot.id, "audio", model, usage.promptTokens, usage.completionTokens),
+        },
+        bot,
+        msg,
+      );
+      msg.audios = [];
+      const before = msg.text;
+      msg.text = heard.text;
+      // A long transcript is kept like a document, so this answer and the next questions have all of it.
+      for (const l of heard.long) this.keepDoc(roomKey(bot.id, msg), { how: "text", name: l.name, text: l.text.slice(0, bot.documents.maxChars), truncated: Boolean(l.lookedAt) || l.text.length > bot.documents.maxChars });
+      await this.d.store.replaceMessageText({ botId: bot.id, platform: msg.platform, roomId: msg.roomId, userId: msg.userId, text: before }, msg.text);
+    } catch (e) {
+      console.error(`[brain:${bot.id}] listening failed:`, (e as Error)?.message ?? e);
+    }
+  }
+
+  private keepDoc(key: string, reading: DocumentReading): void {
+    this.roomDocs.set(key, { reading, until: Date.now() + ROOM_DOC_MS });
+    if (this.roomDocs.size > 500) this.roomDocs.delete(this.roomDocs.keys().next().value as string);
   }
 
   /** Stores an answer that is actually being sent, so later replies see it in the history. */
@@ -513,7 +549,7 @@ export class Brain {
     console.log(`[brain:${bot.id}] replying on ${msg.platform} (${why}${together.length ? `, covering ${together.length + 1} messages` : ""})`);
     const plain = (text: string): BotReply => ({ text, usedSearch: false, usedVision: false });
 
-    if (FORGET_ME.test(msg.text)) {
+    if (FORGET_ME.test(ownWords(msg.text))) {
       await this.d.store.forgetPerson(bot.id, msg.platform, msg.userId);
       return plain(builtinReply("forgot", msg.text, { name: msg.userName }));
     }
@@ -589,12 +625,11 @@ export class Brain {
       );
       docNote = documentPromptNote(reading, bot, cleanDoc(bot.documents.maxChars + 200));
       if (reading.how === "text") {
-        this.roomDocs.set(roomKey, { reading, until: Date.now() + ROOM_DOC_MS });
-        if (this.roomDocs.size > 500) this.roomDocs.delete(this.roomDocs.keys().next().value as string);
+        this.keepDoc(roomKey, reading);
       }
     } else if (file) {
       docNote = "\n\n## Document\nThe user sent a file. You can't read documents right now; say so kindly if it matters.";
-    } else if (bot.documents?.enabled) {
+    } else {
       const kept = this.roomDocs.get(roomKey);
       if (kept && Date.now() <= kept.until) docNote = documentPromptNote(kept.reading, bot, cleanDoc(bot.documents.maxChars + 200), true);
       else if (kept) this.roomDocs.delete(roomKey);
@@ -933,6 +968,12 @@ export class Brain {
       rules.push("When a question needs current or factual info you're unsure about, call web_search instead of guessing.");
     else if (!bot.knowledge.strict) rules.push("You can't browse the web right now; if asked for live info, say you can't check.");
     if (!bot.features.vision) rules.push("You can't see images right now; if someone sends one, say so kindly.");
+    if (bot.audio?.enabled && bot.audio.model)
+      rules.push(
+        "Text after [voice message] or [recording …] is what was said in audio you listened to. Answer a voice message like any other message. " +
+          "It was written down automatically, so ask if a word makes no sense. If a note says audio could not be played or was too big, say so kindly.",
+      );
+    else rules.push("You can't listen to voice messages or audio right now; if someone sends one, say so kindly and ask them to type it.");
     if (!bot.video?.enabled) rules.push("You can't watch videos right now; if someone sends one, say so kindly.");
     else
       rules.push(

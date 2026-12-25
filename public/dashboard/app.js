@@ -1067,6 +1067,7 @@ async function tabAbilities(b) {
         <label>${t("Search model")}<small>${t("Web search runs on the model's built-in search tool (Claude or GPT).")}</small>${modelPicker("m-search", b.models.search)}</label>
         <label>${t("Voice model")}<small>${t("Text-to-speech for voice replies. Leave on “No voice” to keep replies text only.")}</small>${modelPicker("m-tts", b.voice.model, t("No voice"))}</label>
         <label>${t("Video model")}<small>${t("Watches videos people send, picture and sound. Must accept video input, like Gemini.")}</small>${modelPicker("m-video", b.video?.model ?? "", t("Stills only"))}</label>
+        <label>${t("Listening model")}<small>${t("Writes down what is said in voice messages and audio files. Must accept audio input, like Gemini.")}</small>${modelPicker("m-audio", b.audio?.model ?? "", t("Can't listen"))}</label>
         <label>${t("Document model")}<small>${t("Reads scanned PDFs (pages with no text in them). Must accept PDF input, like Gemini. Normal PDFs don't need it.")}</small>${modelPicker("m-doc", b.documents?.model ?? "", t("Text PDFs only"))}</label>
       </div>
       <p class="muted small">${MODELS.length ? t("{n} models available on your Flatkey key, the same list as {link}. Pick one, or choose “Custom model ID…” to type any ID.", { n: MODELS.length, link: modelsLink }) : ov.flatkey.bound ? t("Couldn't load the model list right now. Type a model ID instead.") : t('Bind your <a href="#flatkey">Flatkey API key</a> to load the model list. Until then, type a model ID.')}</p>
@@ -1102,6 +1103,14 @@ async function tabAbilities(b) {
       </div>
     </div>
     <div class="card">
+      <h3>🎧 ${t("Voice messages and audio")}</h3>
+      <div class="toggle-row"><div><b>${t("Listen to audio")}</b><p class="muted small">${t("When someone sends a voice message or an audio file and the bot answers, the listening model writes down what is said and the bot answers it like a typed message. In a group, recordings the bot doesn't answer are never downloaded.")}</p></div><label class="switch"><input type="checkbox" id="f-audio" ${b.audio?.enabled !== false ? "checked" : ""} /><span></span></label></div>
+      <div class="grid3">
+        <label>${t("Listen to recordings up to (seconds)")}<small>${t("Anything after this point is skipped.")}</small>${n("au-max", b.audio?.maxSeconds ?? 600, 10, 1800)}</label>
+        <label>${t("Largest audio file (MB)")}<small>${t("Bigger files are not downloaded at all.")}</small>${n("au-mb", b.audio?.maxMB ?? 20, 1, 100)}</label>
+      </div>
+    </div>
+    <div class="card">
       <h3>📄 ${t("Documents")}</h3>
       <div class="toggle-row"><div><b>${t("Read documents")}</b><p class="muted small">${t("When someone sends a PDF, Word (.docx) or text file and the bot answers, the bot reads it and can summarize it or answer questions about it. The text is pulled out on the server, so it costs only the tokens of the text. The document stays with the chat for 30 minutes for follow-up questions.")}</p></div><label class="switch"><input type="checkbox" id="f-docs" ${b.documents?.enabled !== false ? "checked" : ""} /><span></span></label></div>
       <div class="grid3">
@@ -1133,6 +1142,7 @@ async function tabAbilities(b) {
   wirePickers($("#tab"));
   for (const k of ["memory", "search", "vision", "tarot"]) $("#f-" + k).addEventListener("change", (e) => saveBot({ features: { [k]: e.target.checked } }, featureToast[k][e.target.checked ? 0 : 1]));
   $("#f-video").addEventListener("change", (e) => saveBot({ video: { enabled: e.target.checked } }, e.target.checked ? t("Video watching on") : t("Video watching off")));
+  $("#f-audio").addEventListener("change", (e) => saveBot({ audio: { enabled: e.target.checked } }, e.target.checked ? t("Listening on") : t("Listening off")));
   $("#f-docs").addEventListener("change", (e) => saveBot({ documents: { enabled: e.target.checked } }, e.target.checked ? t("Document reading on") : t("Document reading off")));
   $("#sfg-prompt").addEventListener("change", (e) => saveBot({ safeguard: { prompt: e.target.checked } }, e.target.checked ? t("Safeguard on") : t("Safeguard off")));
   $("#sfg-redact").addEventListener("change", (e) => saveBot({ safeguard: { redactSecrets: e.target.checked } }, e.target.checked ? t("Secret scrubbing on") : t("Secret scrubbing off")));
@@ -1161,6 +1171,7 @@ async function tabAbilities(b) {
   $("#save-abilities").addEventListener("click", () => saveBot({
     voice: voiceSettings(),
     video: { model: picked("m-video"), nativeMaxSeconds: +$("#vd-native").value, maxSeconds: +$("#vd-max").value, maxMB: +$("#vd-mb").value },
+    audio: { model: picked("m-audio"), maxSeconds: +$("#au-max").value, maxMB: +$("#au-mb").value },
     documents: { model: picked("m-doc"), maxMB: +$("#dc-mb").value, maxChars: +$("#dc-chars").value },
     models: Object.fromEntries(["chat", "vision", "memory", "search"].map((k) => [k, picked("m-" + k)]).filter(([, v]) => v)),
     limits: { dailyTokenBudget: +$("#l-budget").value, maxReplyTokens: +$("#l-reply").value, historyMessages: +$("#l-history").value, memoryUpdateEvery: +$("#l-every").value, maxImagesPerMessage: +$("#l-images").value },
@@ -1441,7 +1452,7 @@ function viewFlatkey() {
 }
 
 // ── Usage page ───────────────────────────────────────────────────
-const FEATURE_LABEL = () => ({ chat: "💬 " + t("chat"), vision: "🖼️ " + t("vision"), video: "🎬 " + t("video"), document: "📄 " + t("document"), search: "🔎 " + t("search"), memory: "🧠 " + t("memory") });
+const FEATURE_LABEL = () => ({ chat: "💬 " + t("chat"), vision: "🖼️ " + t("vision"), video: "🎬 " + t("video"), audio: "🎧 " + t("audio"), document: "📄 " + t("document"), search: "🔎 " + t("search"), memory: "🧠 " + t("memory") });
 async function viewUsage() {
   await refreshOverview();
   const [{ pricing }] = await Promise.all([api("/pricing"), ensureModels()]);

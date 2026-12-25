@@ -185,13 +185,13 @@ async function transcribe(deps: VideoDeps, model: string, mp3: Buffer): Promise<
   return contentText(message.content).trim().slice(0, 6000);
 }
 
-function contentText(c: unknown): string {
+export function contentText(c: unknown): string {
   if (typeof c === "string") return c;
   if (Array.isArray(c)) return c.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("");
   return "";
 }
 
-async function probeSeconds(file: string): Promise<number | undefined> {
+export async function probeSeconds(file: string): Promise<number | undefined> {
   try {
     const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { timeout: 15_000 });
     const value = Number(String(stdout).trim());
@@ -220,7 +220,7 @@ async function stills(file: string, dir: string, span: number | undefined, count
 }
 
 /** The clip's sound as a small mono mp3, or null when it has none (or ffmpeg is missing). */
-async function soundtrack(file: string, dir: string, limit: number | undefined): Promise<Buffer | null> {
+export async function soundtrack(file: string, dir: string, limit: number | undefined): Promise<Buffer | null> {
   const out = path.join(dir, "sound.mp3");
   try {
     await run("ffmpeg", [

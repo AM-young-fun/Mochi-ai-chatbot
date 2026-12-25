@@ -179,7 +179,7 @@ features that make video can use it without a protocol change.
 | `quote` | | The message this one replies to: `{ "id", "senderId", "senderName", "text", "isSelf" }`. The model sees `[replying to Ben: "…"]`. A quote of the bot (`isSelf`) counts as addressing it |
 | `text` | | The message text |
 | `images` | | Up to 4. A public `http(s)` URL, or inline base64 `data`. Mochi checks the bytes are really an image (max 8 MB). The vision model sees them |
-| `audio` | | Up to 4 voice notes or audio files. Mochi has no speech-to-text, so it reads the `transcript` you pass (from your platform or your own STT). Without one, the model is told a voice message arrived |
+| `audio` | | Up to 4 voice notes or audio files. If you pass a `transcript` (from your platform or your own STT), Mochi reads that. Otherwise give `url` or inline `data` (max 16 MB inline) and it listens when the bot answers (see [Voice messages and audio](channels.md#voice-messages-and-audio)) |
 | `video` | | Up to 4 clips (`url` or inline `data`, max 16 MB inline; `durationMs` helps). The first one is watched when the bot answers (see [Videos](channels.md#videos)), and the `caption` is passed along as text |
 | `files` | | Up to 4 documents (`url` or inline `data`, max 16 MB inline). Give each a `name` with its extension (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, `.json`, `.html`) or a `mimeType`. The first one is read when the bot answers (see [Documents](channels.md#documents-pdf-word-text)). Other kinds only show as a note |
 | `mentionsBot` | | The bot was @-mentioned or replied to. If you leave it out, Mochi uses `mentions` / `quote`: `true` in a dm, or when the bot is mentioned or quoted. In groups the bot always answers a mention, and otherwise follows the bot's group settings |
@@ -263,11 +263,12 @@ app.listen(8080);
 ## What the channel can do
 
 `reply`, `send` and `media`. Incoming images go to the vision model, and incoming audio is read through its
-transcript. Voice replies go to the send audio URI. The channel has no platform history: the bot remembers what it
+transcript, or transcribed when there is none. Voice replies go to the send audio URI. The channel has no platform history: the bot remembers what it
 received through the callback. There is no typing indicator and there are no threads.
 
 ## Changes
 
+* **Audio without a `transcript`** is now transcribed by Mochi. No change needed in bridges.
 * **v2.1:** `files` on callbacks: documents (PDF, Word, text) the bot reads. Optional; older bridges are unaffected.
 * **v2:** `mentions` and `quote` on callbacks; numeric ids accepted; group members with the same name kept apart.
   Audio and video, both ways (`audio` / `video` in callbacks, plus send audio and send video URIs), and the

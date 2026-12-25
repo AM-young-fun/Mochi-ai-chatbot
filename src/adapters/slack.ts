@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises";
 import bolt from "@slack/bolt";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
+import { isAudioFile } from "../core/audio.ts";
 import { fetchAsDataUrl, fetchBytes } from "./util.ts";
 
 const { App, LogLevel } = bolt;
@@ -60,6 +61,7 @@ export class SlackAdapter extends ChannelAdapter {
       const images: ImageInput[] = [];
       const notes: string[] = [];
       const videos: VideoInput[] = [];
+      const audios: AudioInput[] = [];
       const docs: FileInput[] = [];
       const files: any[] = Array.isArray(m.files) ? m.files : [];
       for (const f of files) {
@@ -68,6 +70,21 @@ export class SlackAdapter extends ChannelAdapter {
         const isImage = mimetype.startsWith("image/") || /^(png|jpe?g|gif|webp|bmp|heic|avif)$/.test(filetype);
         const url = String(f.url_private_download ?? f.url_private ?? "");
         const isVideo = mimetype.startsWith("video/") || /^(mp4|mov|webm|m4v|mpg|mpeg|avi|3gp)$/.test(filetype);
+        // Before video: a clip recorded in Slack is a webm or mp4 too, marked slack_audio.
+        const isClip = f.subtype === "slack_audio";
+        if (url && (isClip || isAudioFile(filetype ? `file.${filetype}` : "", mimetype))) {
+          const name = isClip ? undefined : String(f.name ?? f.title ?? "audio");
+          const note = name ? `[sent a file (${name.slice(0, 80)})]` : "[sent a voice message]";
+          notes.push(note);
+          audios.push({
+            note,
+            name,
+            bytes: Number(f.size) || undefined,
+            seconds: Number(f.duration_ms) > 0 ? Number(f.duration_ms) / 1000 : undefined,
+            load: (max) => fetchBytes(url, { authorization: `Bearer ${this.botToken}`, "user-agent": "mochi-ai-chatbot/0.2" }, max, `slack:${this.botId}`),
+          });
+          continue;
+        }
         if (isVideo && url) {
           // Slack files need the bot token; fetched only if the bot answers.
           notes.push("[sent a video]");
@@ -121,6 +138,7 @@ export class SlackAdapter extends ChannelAdapter {
         text: [text.replace(new RegExp(`<@${this.botUserId}>`, "g"), "").trim(), ...notes].filter(Boolean).join("\n"),
         images,
         videos,
+        audios,
         files: docs,
         isDirect,
         mentionsBot,

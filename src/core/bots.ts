@@ -111,6 +111,19 @@ export interface BotSettings {
     maxMB: number;
   };
   /**
+   * Voice messages and audio files people send: `model` writes down what is said, and the bot
+   * answers that like a typed message.
+   */
+  audio: {
+    enabled: boolean;
+    /** A chat model that takes audio (e.g. Gemini). Empty = recordings can't be heard. */
+    model: string;
+    /** Longer recordings are only listened to up to this point. */
+    maxSeconds: number;
+    /** Files bigger than this are not downloaded at all. */
+    maxMB: number;
+  };
+  /**
    * Documents people send (PDF, Word .docx, text files). The text is pulled out locally, so reading
    * one costs only the tokens of the text that goes into the reply. A scanned PDF (no text layer) is
    * read by `model` when one is set.
@@ -200,6 +213,7 @@ export const BASE_BOT: Omit<BotSettings, "id" | "createdAt"> = {
   safeguard: { prompt: true, redactSecrets: true, floodPerMinute: 20 },
   voice: { mode: "off", model: "", voice: "alloy", speed: 1 },
   video: { enabled: true, model: "gemini-3.5-flash", nativeMaxSeconds: 60, maxSeconds: 300, maxMB: 20 },
+  audio: { enabled: true, model: "gemini-3.5-flash", maxSeconds: 600, maxMB: 20 },
   documents: { enabled: true, model: "gemini-3.5-flash", maxMB: 20, maxChars: 30000 },
   schedule: { timezone: "UTC", allowed: [], chatTimezones: {} },
   triggers: { replyInDirectMessages: true, replyWhenMentioned: true, replyWhenNameSaid: true, randomReplyChance: 0, followUpMessages: 5, followUpChance: 0.5, mergeSeconds: 3 },
@@ -464,6 +478,11 @@ b.knowledge.fallbackMessage = str(b.knowledge.fallbackMessage, 500) || d.knowled
   b.video.nativeMaxSeconds = clamp(b.video.nativeMaxSeconds, 5, 600, d.video.nativeMaxSeconds);
   b.video.maxSeconds = clamp(b.video.maxSeconds, 10, 3600, d.video.maxSeconds);
   b.video.maxMB = clamp(b.video.maxMB, 1, 100, d.video.maxMB);
+  b.audio = isObj(b.audio) ? b.audio : structuredClone(d.audio);
+  b.audio.enabled = b.audio.enabled === undefined ? d.audio.enabled : Boolean(b.audio.enabled);
+  b.audio.model = typeof b.audio.model === "string" ? str(b.audio.model, 120).trim() : d.audio.model;
+  b.audio.maxSeconds = clamp(b.audio.maxSeconds, 10, 1800, d.audio.maxSeconds);
+  b.audio.maxMB = clamp(b.audio.maxMB, 1, 100, d.audio.maxMB);
   b.documents = isObj(b.documents) ? b.documents : structuredClone(d.documents);
   b.documents.enabled = b.documents.enabled === undefined ? d.documents.enabled : Boolean(b.documents.enabled);
   b.documents.model = typeof b.documents.model === "string" ? str(b.documents.model, 120).trim() : d.documents.model;
