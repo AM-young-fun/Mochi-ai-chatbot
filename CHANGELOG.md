@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixed: custom channel settings looked empty.** Opening a connected custom channel now shows the saved name and URIs, so one of them can be changed without typing the rest again. The shared secret is never sent to the browser; leaving it empty keeps the saved one.
 - **Listening to audio:** voice messages and audio files sent on Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel are now transcribed when the bot answers (default `gemini-3.5-flash` on Flatkey), and the bot answers what was said like a typed message. The transcript replaces the "sent a voice message" note in the chat history. On Telegram, replying to a voice note and mentioning the bot makes it listen to that note. Length, size and model are set per bot under Models & abilities → Voice messages and audio. Calls show as `audio` in usage.
 - **Fixed: files on Telegram.** Files sent as documents never reached the bot, so PDFs were ignored there.
 - **Reading documents:** PDFs, Word (`.docx`) and text files sent on Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel (new `files` field) are now read when the bot answers, so it can summarize them or answer questions about them. The text is pulled out on the server, so a normal PDF costs only its text's tokens; a scanned PDF is read by a document model (default `gemini-3.5-flash`). The document stays with the chat for 30 minutes for follow-up questions. Size, characters per reply and model are set per bot under Models & abilities → Documents. Document-model calls show as `document` in usage.
