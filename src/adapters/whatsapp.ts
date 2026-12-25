@@ -2,8 +2,9 @@ import crypto from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
+import { isAudioFile } from "../core/audio.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -49,6 +50,7 @@ interface WaMessage {
   text?: { body?: string };
   image?: { id?: string; mime_type?: string; caption?: string };
   video?: { id?: string; mime_type?: string; caption?: string };
+  audio?: { id?: string; mime_type?: string; voice?: boolean };
   document?: { id?: string; mime_type?: string; filename?: string; caption?: string };
   location?: { name?: string; address?: string; latitude?: number; longitude?: number };
   context?: { from?: string; id?: string };
@@ -189,6 +191,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const audios: AudioInput[] = [];
     const files: FileInput[] = [];
     const notes: string[] = [];
     let text = "";
@@ -206,9 +209,14 @@ export class WhatsAppAdapter extends ChannelAdapter {
       case "sticker":
         notes.push("[sent a sticker]");
         break;
-      case "audio":
-        notes.push("[sent a voice message]");
+      case "audio": {
+        const note = "[sent a voice message]";
+        notes.push(note);
+        // WhatsApp marks notes recorded in the chat; anything else is a forwarded or attached audio file.
+        const mediaId = m.audio?.id;
+        if (mediaId) audios.push({ note, name: m.audio?.voice === false ? "audio" : undefined, load: (max) => this.downloadMedia(mediaId, max) });
         break;
+      }
       case "video":
         text = m.video?.caption ?? "";
         notes.push("[sent a video]");
@@ -220,7 +228,10 @@ export class WhatsAppAdapter extends ChannelAdapter {
       case "document":
         text = m.document?.caption ?? "";
         notes.push(`[sent a file${m.document?.filename ? ` (${m.document.filename})` : ""}]`);
-        if (m.document?.id && isReadableDocument(m.document.filename, m.document.mime_type)) {
+        if (m.document?.id && isAudioFile(m.document.filename, m.document.mime_type)) {
+          const mediaId = m.document.id;
+          audios.push({ note: notes[notes.length - 1], name: m.document.filename || "audio", load: (max) => this.downloadMedia(mediaId, max) });
+        } else if (m.document?.id && isReadableDocument(m.document.filename, m.document.mime_type)) {
           const mediaId = m.document.id;
           files.push({ name: m.document.filename || "document", mimeType: m.document.mime_type, load: (max) => this.downloadMedia(mediaId, max) });
         }
@@ -255,6 +266,7 @@ export class WhatsAppAdapter extends ChannelAdapter {
       text: [text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      audios,
       files,
       isDirect,
       mentionsBot: isDirect || tagsBot,

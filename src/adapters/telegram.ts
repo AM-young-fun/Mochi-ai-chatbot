@@ -1,8 +1,9 @@
 import { Bot, InputFile, type Context } from "grammy";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
+import { isAudioFile } from "../core/audio.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /** The Bot API only lets bots download files up to 20 MB. */
@@ -45,7 +46,7 @@ export class TelegramAdapter extends ChannelAdapter {
     const bot = new Bot(this.token, agent ? { client: { baseFetchConfig: { agent, compress: true } } } : undefined);
     await bot.init();
     const me = bot.botInfo;
-    bot.on(["message:text", "message:photo", "message:video", "message:video_note", "message:animation"], (ctx) =>
+    bot.on(["message:text", "message:photo", "message:video", "message:video_note", "message:animation", "message:voice", "message:audio", "message:document"], (ctx) =>
       void this.onMessage(ctx, me.id, me.username).catch((e) => console.error(`[telegram:${this.botId}]`, e)),
     );
     bot.catch((err) => console.error(`[telegram:${this.botId}]`, err.message));
@@ -113,10 +114,41 @@ export class TelegramAdapter extends ChannelAdapter {
       });
     }
 
+    // A voice note or audio file: fetched only if the bot answers. In a group you can't @ the bot in a
+    // voice note, so replying to one and @-ing the bot ("what does she say?") brings that one along.
+    const audios: AudioInput[] = [];
+    const addAudio = (a: { file_id: string; duration?: number; file_size?: number }, name: string | undefined, quoted = false) => {
+      const seconds = a.duration || undefined;
+      const note = quoted ? "[replying to a recording]" : name ? `[sent a file (${name.slice(0, 80)})]` : `[sent a voice message${seconds ? ` (${seconds}s)` : ""}]`;
+      notes.push(note);
+      audios.push({
+        note,
+        name,
+        quoted,
+        seconds,
+        bytes: a.file_size,
+        load: async (max) => {
+          if ((a.file_size ?? 0) > Math.min(max, TELEGRAM_MAX_DOWNLOAD)) return null;
+          const file = await ctx.api.getFile(a.file_id).catch(() => null);
+          if (!file?.file_path) return null;
+          return fetchBytes(`https://api.telegram.org/file/bot${this.token}/${file.file_path}`, {}, max, `telegram:${this.botId}`);
+        },
+      });
+    };
+    if (m.voice) addAudio(m.voice, undefined);
+    if (m.audio) addAudio(m.audio, m.audio.file_name || m.audio.title || "audio");
+    const original = m.reply_to_message;
+    if (original?.from?.id !== tgBotId && (isDirect || mentionsBot)) {
+      const recording = original?.voice ?? original?.audio;
+      if (recording) addAudio(recording, undefined, true);
+    }
+
     // A document (PDF, Word, text): fetched only if the bot answers. Same 20 MB download limit.
     const files: FileInput[] = [];
-    const doc = m.document;
-    if (doc) {
+    // Telegram also fills in `document` for an animation, which is already handled as a video.
+    const doc = m.animation ? undefined : m.document;
+    if (doc && isAudioFile(doc.file_name, doc.mime_type)) addAudio(doc, doc.file_name || "audio");
+    else if (doc) {
       const name = doc.file_name || "file";
       notes.push(`[sent a file (${name.slice(0, 80)})]`);
       if (isReadableDocument(doc.file_name, doc.mime_type)) {
@@ -147,6 +179,7 @@ export class TelegramAdapter extends ChannelAdapter {
       text: [raw.replace(new RegExp(`@${username}`, "ig"), "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      audios,
       files,
       isDirect,
       mentionsBot,

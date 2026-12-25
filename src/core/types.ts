@@ -24,6 +24,27 @@ export interface VideoInput {
 }
 
 /**
+ * A voice message or audio file. Like a video, it is only downloaded when the bot answers; what is
+ * said in it then replaces `note` in the message text (core/audio.ts).
+ */
+export interface AudioInput {
+  /** The placeholder for this recording in the message text, e.g. "[sent a voice message]". */
+  note: string;
+  /** Downloads the recording. Returns null past maxBytes, or when it can't be fetched. */
+  load: (maxBytes: number) => Promise<Buffer | null>;
+  /** File name, for an audio file. Leave out for a voice message: that is the person talking to the bot. */
+  name?: string;
+  /** It belongs to the message this one replies to, not to this one. */
+  quoted?: boolean;
+  /** The platform's own transcript, used when the recording can't be heard. */
+  transcript?: string;
+  /** Length in seconds, if the platform said. */
+  seconds?: number;
+  /** Size in bytes, if the platform said. */
+  bytes?: number;
+}
+
+/**
  * A document attached to a message (PDF, Word, text). Like a video, it is only downloaded when the
  * bot answers (core/documents.ts).
  */
@@ -55,6 +76,8 @@ export interface IncomingMessage {
    * clip and has a video model watch it, or falls back to stills plus a transcript (core/video.ts).
    */
   videos?: VideoInput[];
+  /** Voice messages and audio files, turned into text when the bot answers. */
+  audios?: AudioInput[];
   /** Documents the bot can read (PDF, Word, text). Other files only get a note in the text. */
   files?: FileInput[];
   isDirect: boolean;

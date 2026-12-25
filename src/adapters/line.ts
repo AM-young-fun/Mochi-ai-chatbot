@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
+import { isAudioFile } from "../core/audio.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -109,6 +110,11 @@ export class LineAdapter extends ChannelAdapter {
     );
   }
 
+  /** A file someone sent, which LINE keeps for a while. */
+  private content(messageId: string, max: number): Promise<Buffer | null> {
+    return fetchBytes(`${DATA_API}/v2/bot/message/${messageId}/content`, { authorization: `Bearer ${this.channelAccessToken}` }, max, `line:${this.botId}`);
+  }
+
   private async onEvent(event: LineEvent): Promise<void> {
     const source = event.source;
     if (!source || event.type !== "message" || !event.message) {
@@ -122,6 +128,7 @@ export class LineAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const audios: AudioInput[] = [];
     const files: FileInput[] = [];
     const notes: string[] = [];
     if (msg.type === "image" && msg.id) {
@@ -147,12 +154,24 @@ export class LineAdapter extends ChannelAdapter {
         });
       }
     } else if (msg.type === "audio") {
-      notes.push("[sent a voice message]");
+      const note = "[sent a voice message]";
+      notes.push(note);
+      const external = msg.contentProvider?.type === "external" ? msg.contentProvider.originalContentUrl : undefined;
+      const id = msg.id;
+      if (external || id) {
+        audios.push({
+          note,
+          seconds: Number(msg.duration) > 0 ? Number(msg.duration) / 1000 : undefined,
+          load: (max) => (external ? fetchBytes(external, {}, max, `line:${this.botId}`) : this.content(id!, max)),
+        });
+      }
     } else if (msg.type === "file") {
       notes.push(`[sent a file${msg.fileName ? ` (${msg.fileName})` : ""}]`);
       // LINE keeps the file; fetched only if the bot answers.
       const id = msg.id;
-      if (id && isReadableDocument(msg.fileName)) {
+      if (id && isAudioFile(msg.fileName)) {
+        audios.push({ note: notes[notes.length - 1], name: String(msg.fileName), bytes: Number(msg.fileSize) || undefined, load: (max) => this.content(id, max) });
+      } else if (id && isReadableDocument(msg.fileName)) {
         files.push({
           name: String(msg.fileName),
           bytes: Number(msg.fileSize) || undefined,
@@ -186,6 +205,7 @@ export class LineAdapter extends ChannelAdapter {
       text: [String(msg.text ?? "").trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      audios,
       files,
       isDirect,
       mentionsBot: isDirect || tagsBot,

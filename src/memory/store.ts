@@ -160,6 +160,15 @@ export class MemoryStore {
     );
   }
 
+  /** Swap the text of a stored message (its newest copy), e.g. once a voice message has been transcribed. */
+  async replaceMessageText(m: { botId: string; platform: Platform; roomId: string; userId: string; text: string }, text: string): Promise<void> {
+    await this.db.run(
+      `UPDATE messages SET text = ? WHERE id = (
+         SELECT MAX(id) FROM messages WHERE bot_id = ? AND platform = ? AND room_id = ? AND user_id = ? AND is_bot = 0 AND text = ?)`,
+      [text, m.botId, m.platform, m.roomId, m.userId, m.text],
+    );
+  }
+
   async recentMessages(botId: string, platform: Platform, roomId: string, limit: number): Promise<StoredMessage[]> {
     const rows = await this.db.all(
       `SELECT * FROM messages WHERE bot_id = ? AND platform = ? AND room_id = ? ORDER BY id DESC LIMIT ?`,

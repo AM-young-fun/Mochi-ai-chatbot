@@ -105,3 +105,15 @@ test("knowledge: answers repeat from RAM until the documents change", async () =
   assert.equal(await kb.count("b"), 2, "a new document clears the cache");
   assert.equal((await kb.titles("b")).length, 2);
 });
+
+test("a replaced message text (a transcribed voice message) shows in RAM and in the database", async () => {
+  const f = file();
+  const s = await CachedMemoryStore.openCached(new SqliteDb(f));
+  await s.recentMessages("b", "discord", "r", 20);
+  for (const [i, t] of ["voice", "voice", "bye"].entries()) await s.addMessage(line(t, 1000 + i));
+  await s.replaceMessageText({ botId: "b", platform: "discord", roomId: "r", userId: "u", text: "voice" }, "hello there");
+  const expected = ["voice", "hello there", "bye"];
+  assert.deepEqual((await s.recentMessages("b", "discord", "r", 20)).map((m) => m.text), expected);
+  await s.flush();
+  assert.deepEqual((await (await MemoryStore.open(new SqliteDb(f))).recentMessages("b", "discord", "r", 20)).map((m) => m.text), expected);
+});

@@ -10,10 +10,12 @@ export interface MockCall { path: string; body: any }
 
 export function startMockFlatkey(
   port = 0,
-): Promise<{ url: string; calls: MockCall[]; close: () => Promise<void>; setReplyDelay: (ms: number) => void }> {
+): Promise<{ url: string; calls: MockCall[]; close: () => Promise<void>; setReplyDelay: (ms: number) => void; setTranscript: (text: string | null) => void }> {
   const calls: MockCall[] = [];
   /** Slows chat replies (not other endpoints) so tests can send messages while the bot is "writing". */
   let replyDelay = 0;
+  /** What a model "hears" in audio; null = the default line. */
+  let transcript: string | null = null;
   const server = http.createServer(async (req, res) => {
     let raw = "";
     for await (const c of req) raw += c;
@@ -63,6 +65,7 @@ export function startMockFlatkey(
         return send({ choices: [{ message: { role: "assistant", content: "A grey cat jumps onto a kitchen table and knocks a cup over. Someone laughs and says \"Boba, no!\"" } }], usage });
       }
       if (Array.isArray(last?.content) && last.content.some((p: any) => p.type === "input_audio")) {
+        if (transcript !== null) return send({ choices: [{ message: { role: "assistant", content: transcript } }], usage });
         return send({ choices: [{ message: { role: "assistant", content: "Boba, no!" } }], usage });
       }
 
@@ -178,6 +181,7 @@ export function startMockFlatkey(
         url: `http://127.0.0.1:${p}/v1`,
         calls,
         close: () => new Promise((r) => server.close(() => r())),
+        setTranscript: (text: string | null) => void (transcript = text),
         setReplyDelay: (ms: number) => void (replyDelay = ms),
       });
     });

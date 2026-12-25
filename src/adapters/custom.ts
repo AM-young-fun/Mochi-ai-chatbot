@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { BotReply, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, BotReply, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, sniffImageMime } from "./util.ts";
 
@@ -28,7 +28,7 @@ export const PROTOCOL_VERSION = 2;
 const MAX_SKEW_MS = 5 * 60_000;
 const MAX_IMAGES_IN = 4;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
+const MAX_CLIP_BYTES = 16 * 1024 * 1024;
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_MEDIA_IN = 4;
 
@@ -82,7 +82,7 @@ export interface CustomInbound {
   text?: string;
   /** Pictures as a public https URL, or inline as base64 with a mimeType. */
   images?: CustomMedia[];
-  /** Voice notes or audio files. Mochi has no speech-to-text, so pass the bridge's own `transcript` to have it read. */
+  /** Voice notes or audio files. Mochi listens to them when it answers, unless the bridge passes its own `transcript`. */
   audio?: (CustomMedia & { transcript?: string })[];
   /** Video clips. Mochi has a video model watch a short clip, or reads stills plus a transcript of a long one. */
   video?: (CustomMedia & { caption?: string })[];
@@ -315,6 +315,7 @@ export class CustomAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const audios: AudioInput[] = [];
     const files: FileInput[] = [];
     const notes: string[] = [];
     for (const img of (Array.isArray(p.images) ? p.images : []).slice(0, MAX_IMAGES_IN)) {
@@ -324,13 +325,16 @@ export class CustomAdapter extends ChannelAdapter {
     }
     for (const a of (Array.isArray(p.audio) ? p.audio : []).slice(0, MAX_MEDIA_IN)) {
       const transcript = String(a?.transcript ?? "").trim();
-      notes.push(transcript ? `[voice message] ${transcript}` : `[sent a voice message${describeMedia(a)}]`);
+      const note = transcript ? `[voice message] ${transcript}` : `[sent a voice message${describeMedia(a)}]`;
+      notes.push(note);
+      const got = transcript ? null : this.readClip(a);
+      if (got) audios.push({ note, seconds: got.seconds, bytes: got.bytes, load: got.load! });
     }
     for (const v of (Array.isArray(p.video) ? p.video : []).slice(0, MAX_MEDIA_IN)) {
       const caption = String(v?.caption ?? "").trim();
       notes.push(`[sent a video${describeMedia(v)}]${caption ? ` ${caption}` : ""}`);
       // The clip itself, fetched only if the bot answers; the brain has a video model watch it.
-      const got = this.readVideo(v);
+      const got = this.readClip(v);
       if (got) videos.push(got);
     }
     for (const f of (Array.isArray(p.files) ? p.files : []).slice(0, MAX_MEDIA_IN)) {
@@ -350,6 +354,7 @@ export class CustomAdapter extends ChannelAdapter {
       text: [quoteLine, text.trim(), ...notes].filter(Boolean).join("\n"),
       images,
       videos,
+      audios,
       files,
       isDirect,
       // The bridge's own flags win; otherwise work it out from mentions and the quote.
@@ -361,13 +366,13 @@ export class CustomAdapter extends ChannelAdapter {
   }
 
   /** Inline base64 is checked by its magic bytes; URLs go through the shared downloader (no private hosts). */
-  /** A clip to load on demand: inline base64 (capped by MAX_VIDEO_BYTES) or a URL through the shared downloader. */
-  private readVideo(v: CustomMedia | undefined): VideoInput | null {
+  /** A clip or recording to load on demand: inline base64 (capped by MAX_CLIP_BYTES) or a URL through the shared downloader. */
+  private readClip(v: CustomMedia | undefined): VideoInput | null {
     const mimeType = v?.mimeType ? String(v.mimeType) : undefined;
     const seconds = Number(v?.durationMs) > 0 ? Number(v!.durationMs) / 1000 : undefined;
     if (v?.data) {
       const buf = Buffer.from(String(v.data), "base64");
-      if (!buf.length || buf.length > MAX_VIDEO_BYTES) return null;
+      if (!buf.length || buf.length > MAX_CLIP_BYTES) return null;
       return { load: async (max) => (buf.length <= max ? buf : null), bytes: buf.length, mimeType, seconds };
     }
     if (v?.url) {

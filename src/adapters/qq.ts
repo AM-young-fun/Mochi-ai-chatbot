@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
 import { fetchAsDataUrl, fetchBytes, splitMessage } from "./util.ts";
 
@@ -345,6 +345,7 @@ export class QQAdapter extends ChannelAdapter {
 
     const images: ImageInput[] = [];
     const videos: VideoInput[] = [];
+    const audios: AudioInput[] = [];
     const files: FileInput[] = [];
     const notes: string[] = [];
     const attachments: any[] = Array.isArray(d.attachments) ? d.attachments : [];
@@ -388,8 +389,26 @@ export class QQAdapter extends ChannelAdapter {
         }
         if (logged++ < 3) console.log(`[qq:${this.botId}] media: video ${a?.content_type ?? "?"} via ${url ? safeHost(url) : "no url"}`);
       } else if (attachmentKind === "audio") {
-        notes.push("[sent a voice message]");
-        if (logged++ < 3) console.log(`[qq:${this.botId}] media: audio ${a?.content_type ?? "?"} (not downloaded)`);
+        const note = "[sent a voice message]";
+        notes.push(note);
+        // QQ records silk and, in newer payloads, also links a wav copy and its own rough transcript.
+        const wav = String(a?.voice_wav_url ?? "").trim();
+        const sources = [wav && attachmentUrl({ url: wav }), url].filter(Boolean);
+        const transcript = String(a?.asr_refer_text ?? "").trim() || undefined;
+        if (sources.length || transcript) {
+          audios.push({
+            note,
+            transcript,
+            load: async (max) => {
+              for (const source of sources) {
+                const got = await fetchBytes(source, { "user-agent": QQ_BROWSER_UA }, max, `qq:${this.botId}`);
+                if (got?.length) return got;
+              }
+              return null;
+            },
+          });
+        }
+        if (logged++ < 3) console.log(`[qq:${this.botId}] media: audio ${a?.content_type ?? "?"} via ${url ? safeHost(url) : "no url"}`);
       } else if (attachmentKind === "file") {
         notes.push(`[sent a file${fileHint(a)}]`);
         const name = String(a?.filename ?? a?.file_name ?? a?.name ?? "");
@@ -441,6 +460,7 @@ export class QQAdapter extends ChannelAdapter {
       text,
       images,
       videos,
+      audios,
       files,
       isDirect,
       mentionsBot,
@@ -666,7 +686,7 @@ export function classifyAttachment(a: any): QQAttachmentKind {
 
   if (ct.startsWith("image/")) return "image";
   if (ct.startsWith("video/")) return "video";
-  if (ct.startsWith("audio/")) return "audio";
+  if (ct.startsWith("audio/") || ct === "voice") return "audio";
   if (IMAGE_EXT.test(name)) return "image";
   if (VIDEO_EXT.test(name)) return "video";
   if (AUDIO_EXT.test(name)) return "audio";

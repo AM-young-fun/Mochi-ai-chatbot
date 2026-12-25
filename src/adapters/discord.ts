@@ -1,8 +1,9 @@
 import { ChannelType, Client, Events, GatewayIntentBits, Partials, type Message } from "discord.js";
 import type { Brain } from "../core/brain.ts";
 import { ChannelAdapter, type ChannelCapability, type ChatTarget, type HistoryMessage } from "../core/channel.ts";
-import type { FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
+import type { AudioInput, FileInput, ImageInput, IncomingMessage, ReplyImage, VideoInput } from "../core/types.ts";
 import { isReadableDocument } from "../core/documents.ts";
+import { isAudioFile } from "../core/audio.ts";
 import { fetchBytes, splitMessage } from "./util.ts";
 
 /**
@@ -73,8 +74,18 @@ export class DiscordAdapter extends ChannelAdapter {
       load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`),
     }));
 
+    // Voice messages (they carry a waveform) and audio files, same CDN, also fetched only if the bot answers.
+    const sounds = [...m.attachments.values()].filter((a) => !a.contentType?.startsWith("video/") && isAudioFile(a.name, a.contentType ?? undefined));
+    const audios: AudioInput[] = sounds.map((a) => ({
+      note: a.waveform ? "[sent a voice message]" : `[sent a file (${a.name.slice(0, 80)})]`,
+      name: a.waveform ? undefined : a.name,
+      bytes: a.size,
+      seconds: a.duration ?? undefined,
+      load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`),
+    }));
+
     // Documents (PDF, Word, text) on the same CDN, also fetched only if the bot answers.
-    const docs = [...m.attachments.values()].filter((a) => !a.contentType?.startsWith("image/") && !a.contentType?.startsWith("video/"));
+    const docs = [...m.attachments.values()].filter((a) => !a.contentType?.startsWith("image/") && !a.contentType?.startsWith("video/") && !sounds.includes(a));
     const files: FileInput[] = docs
       .filter((a) => isReadableDocument(a.name, a.contentType ?? undefined))
       .map((a) => ({ name: a.name, mimeType: a.contentType ?? undefined, bytes: a.size, load: (max) => fetchBytes(a.url, {}, max, `discord:${this.botId}`) }));
@@ -82,6 +93,7 @@ export class DiscordAdapter extends ChannelAdapter {
     const text = [
       m.content.replace(new RegExp(`<@!?${me.id}>`, "g"), "").trim(),
       ...clips.map(() => "[sent a video]"),
+      ...audios.map((a) => a.note),
       ...docs.map((a) => `[sent a file (${a.name.slice(0, 80)})]`),
     ].filter(Boolean).join("\n");
     const roomName = "name" in m.channel && m.channel.name ? `#${m.channel.name}` : undefined;
@@ -102,6 +114,7 @@ export class DiscordAdapter extends ChannelAdapter {
       text,
       images,
       videos,
+      audios,
       files,
       isDirect,
       mentionsBot,

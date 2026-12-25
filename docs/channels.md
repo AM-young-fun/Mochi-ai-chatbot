@@ -73,7 +73,8 @@ every delivery, answers 200 right away and replies in the background, and handle
 | Text | Both ways; long replies are split at 4096 characters. |
 | Pictures | Incoming images (and their captions) go to the vision model; reply pictures are uploaded to `/media` and sent by id, so no public URL is needed. |
 | Video | Watched when the bot answers, see [Videos](#videos). |
-| Voice, stickers, files, locations | Become text notes (Mochi has no speech-to-text). Voice replies go out as an mp3 audio message. |
+| Voice messages, audio files | Transcribed when the bot answers, see [Voice messages and audio](#voice-messages-and-audio). |
+| Stickers, other files, locations | Become text notes. Voice replies go out as an mp3 audio message. |
 | Read + typing | The message gets blue ticks and "typing…" while the model thinks. |
 | Groups | Only groups made through Meta's Groups API (the business number creates them, people join by invite link). The sender is the participant; the room is `group_id`; the bot treats replies to it and @-mentions of its number as addressed to it, and @-mentions of other numbers as not. |
 | History | None: the Cloud API has no history endpoint. |
@@ -113,6 +114,28 @@ the daily budget. All of this is set per bot under Models & abilities → Videos
 stills only. ffmpeg ships in the Docker image; without it, only step 2 works.
 
 Telegram bots can't download files over 20 MB, whatever the cap says.
+
+## Voice messages and audio
+
+Every channel that receives audio (Telegram, WhatsApp, LINE, Discord, Slack, QQ and the custom channel) hands
+recordings to the brain without downloading them. When the bot decides to answer, up to 3 per message are read:
+
+1. A file over **Largest audio file (MB)** (default 20) is never downloaded. The bot says it is too big.
+2. ffmpeg turns the first **Listen to recordings up to** seconds (default 600) into a small mono mp3. QQ's silk is
+   decoded first. Without ffmpeg, mp3, wav, ogg and flac go to the model as they are, but only when they are not known
+   to be over the limit.
+3. The **listening model** (default `gemini-3.5-flash`, as an OpenAI-style `input_audio` part) writes down what is said.
+4. The transcript replaces the `[sent a voice message]` note in the message and in the stored history, so the knowledge
+   base, memory and follow-up questions treat it like typed text. Past 3,000 characters the full transcript is kept with
+   the chat for 30 minutes, the way documents are.
+
+In groups the decision to answer is made before listening, so saying the bot's name in a voice note doesn't call it.
+Reply to one of its messages with the voice note instead. On Telegram you can also reply to anyone's voice note and
+@-mention the bot, and it listens to that one.
+
+When voice replies are set to "When someone asks", a voice message counts as asking. Calls are recorded as the `audio`
+feature in usage and count toward the daily budget. Set per bot under Models & abilities → Voice messages and audio.
+The website widget doesn't take recordings yet.
 
 ## Documents (PDF, Word, text)
 
